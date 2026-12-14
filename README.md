@@ -2,7 +2,7 @@
 
 Projeto de análise de dados que reúne em um só painel os principais indicadores da economia brasileira (inflação, juros, PIB, emprego, câmbio, contas públicas e crédito) e compara o que o mercado esperava, segundo o Boletim Focus, com o que de fato aconteceu. Os dados vêm de fontes oficiais, o pipeline e os cálculos são feitos em Python e SQL, e o resultado é um dashboard em HTML publicado no GitHub Pages.
 
-Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) está em andamento: o Banco Central (SGS e Boletim Focus) já é coletado por API. O andamento completo está em [Como funciona](#como-funciona).
+Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) está em andamento: o Banco Central (SGS e Boletim Focus) e o PIB do IBGE já são coletados por API. O andamento completo está em [Como funciona](#como-funciona).
 
 ## Dados
 
@@ -46,6 +46,7 @@ Dashboard-Economia-Brasileira/
 │       ├── http.py            # requisição com tentativas
 │       ├── sgs.py             # cliente do SGS (Banco Central)
 │       ├── olinda.py          # cliente do Boletim Focus (Banco Central)
+│       ├── sidra.py           # cliente do SIDRA (IBGE)
 │       └── executar.py        # coleta, gravação dos CSVs e log
 ├── tests/                     # testes com pytest (sem rede)
 ├── .github/workflows/ci.yml   # ruff e pytest a cada push
@@ -120,7 +121,7 @@ Andamento:
 | Etapa | Entrega | Situação |
 |-------|---------|----------|
 | 0 | Catálogo de séries, validação e integração contínua | Concluída |
-| 1 | Coleta das séries por API e confirmação dos códigos | Em andamento: SGS e Focus prontos (14 de 19 séries); faltam PIB (IBGE), balança (MDIC) e a confirmação dos códigos |
+| 1 | Coleta das séries por API e confirmação dos códigos | Em andamento: 15 de 19 séries com cliente (SGS, Focus e SIDRA); falta a balança (MDIC), e 5 códigos ainda precisam ser confirmados |
 | 2 | Armazenamento em CSV e SQLite, com validação dos dados | A fazer |
 | 3 | Métricas: variações, acumulados e expectativa x realizado | A fazer |
 | 4 | Gráficos em Plotly no estilo editorial | A fazer |

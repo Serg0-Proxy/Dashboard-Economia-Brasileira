@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -11,11 +12,12 @@ from pathlib import Path
 from typing import Any
 
 from economia_brasil import catalogo, config
-from economia_brasil.coleta import olinda, sgs
+from economia_brasil.coleta import olinda, sgs, sidra
 from economia_brasil.coleta.http import ErroColeta, obter_json
 
-SISTEMAS_IMPLEMENTADOS = ("sgs", "olinda")
+SISTEMAS_IMPLEMENTADOS = ("sgs", "olinda", "sidra")
 INICIO_PADRAO = date(2000, 1, 1)
+PAUSA_ENTRE_SERIES = 1.0  # segundos; evita rajada de requisições à mesma fonte
 COLUNAS_LOG = ("coletado_em", "serie_id", "linhas", "primeira_data", "ultima_data", "status", "mensagem")
 
 
@@ -38,6 +40,8 @@ def _inicio(serie: catalogo.Serie, pedido: date) -> date:
 def _buscar(serie: catalogo.Serie, inicio: date, fim: date, obter: Callable[[str], Any]):
     if serie.sistema == "sgs":
         return sgs.COLUNAS, sgs.buscar(serie.codigo, inicio, fim, obter=obter)
+    if serie.sistema == "sidra":
+        return sidra.COLUNAS, sidra.buscar(serie.codigo, inicio, obter=obter)
     endpoint, _, indicador = serie.codigo.partition(":")
     return olinda.COLUNAS, olinda.buscar(endpoint, indicador, inicio, obter=obter)
 
@@ -95,12 +99,16 @@ def coletar(
         escolhidas = [s for s in series if s.coleta == "api" and s.sistema in SISTEMAS_IMPLEMENTADOS]
 
     resultados = []
+    primeira = True
     for s in escolhidas:
         linhas: list[dict[str, str]] = []
         if s.coleta != "api" or s.sistema not in SISTEMAS_IMPLEMENTADOS:
             motivo = "coleta semimanual" if s.coleta != "api" else f"cliente {s.sistema} ainda não implementado"
             resultados.append(Resultado(s.id, "ignorada", mensagem=motivo))
             continue
+        if not primeira:
+            time.sleep(PAUSA_ENTRE_SERIES)
+        primeira = False
         try:
             colunas, linhas = _buscar(s, _inicio(s, inicio), fim, obter)
             if not linhas:
@@ -121,12 +129,18 @@ def verificar(
     """Consulta o ponto mais recente de cada série automática: confirma que o código existe e responde."""
     series = series if series is not None else catalogo.carregar()
     saida = []
+    primeira = True
     for s in series:
         if s.coleta != "api" or s.sistema not in SISTEMAS_IMPLEMENTADOS:
             continue
+        if not primeira:
+            time.sleep(PAUSA_ENTRE_SERIES)
+        primeira = False
         try:
             if s.sistema == "sgs":
                 ponto = sgs.ultimo(s.codigo, obter=obter)
+            elif s.sistema == "sidra":
+                ponto = sidra.ultimo(s.codigo, obter=obter)
             else:
                 endpoint, _, indicador = s.codigo.partition(":")
                 ponto = olinda.ultimo(endpoint, indicador, obter=obter)

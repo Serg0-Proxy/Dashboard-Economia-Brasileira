@@ -15,10 +15,10 @@ class ErroColeta(Exception):
     """Falha ao obter ou interpretar dados de uma fonte."""
 
 
-def obter_json(url: str, *, tentativas: int = 3, espera: float = 2.0, sessao: Any = None) -> Any:
+def obter_json(url: str, *, tentativas: int = 5, espera: float = 3.0, sessao: Any = None) -> Any:
     """GET que devolve o JSON da resposta.
 
-    Tenta de novo em erro de conexão, timeout e HTTP 429/5xx. Outros erros HTTP e JSON inválido
+    Tenta de novo, com espera crescente, em erro de conexão, timeout e HTTP 429/5xx. Outros erros HTTP e JSON inválido
     falham na hora, com `ErroColeta`.
     """
     sessao = sessao or requests.Session()

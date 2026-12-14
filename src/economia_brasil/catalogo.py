@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from economia_brasil import config
+from economia_brasil.coleta import sidra
+from economia_brasil.coleta.http import ErroColeta
 
 COLUNAS = (
     "id",
@@ -82,4 +84,9 @@ def validar(series: list[Serie]) -> list[str]:
             erros.append(f"{s.id}: série confirmada exige url_fonte")
         if s.sistema == "sgs" and not s.codigo.isdigit():
             erros.append(f"{s.id}: código SGS deve ser numérico ({s.codigo})")
+        if s.sistema == "sidra":
+            try:
+                sidra.interpretar_codigo(s.codigo)
+            except ErroColeta as e:
+                erros.append(f"{s.id}: {e}")
     return erros

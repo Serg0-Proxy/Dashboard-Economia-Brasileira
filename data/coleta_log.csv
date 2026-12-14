@@ -1,0 +1,3 @@
+coletado_em,serie_id,linhas,primeira_data,ultima_data,status,mensagem
+2026-12-14T12:06:26+00:00,pib_trimestral,0,,,erro,"https://apisidra.ibge.gov.br/values/t/5932/n1/all/v/6561,6562,6564/p/all/c11255/90707: falhou após 5 tentativas (ConnectionError)"
+2026-12-14T12:28:25-03:00,pib_trimestral,321,2000-01-01,2026-07-01,ok,

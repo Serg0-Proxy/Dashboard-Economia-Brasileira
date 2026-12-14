@@ -6,7 +6,7 @@ import pytest
 import requests
 
 from economia_brasil import catalogo, cli
-from economia_brasil.coleta import executar, http, olinda, sgs
+from economia_brasil.coleta import executar, http, olinda, sgs, sidra
 from economia_brasil.coleta.http import ErroColeta
 
 
@@ -49,7 +49,7 @@ def test_http_tenta_de_novo_em_erro_de_conexao():
 def test_http_desiste_depois_das_tentativas():
     sessao = SessaoFalsa(RespostaFalsa(503), RespostaFalsa(503), RespostaFalsa(503))
     with pytest.raises(ErroColeta, match="3 tentativas"):
-        http.obter_json("u", sessao=sessao, espera=0)
+        http.obter_json("u", sessao=sessao, espera=0, tentativas=3)
 
 
 def test_http_404_falha_sem_repetir():
@@ -72,6 +72,19 @@ def test_janelas_sao_contiguas_e_sem_sobreposicao():
     for (_, fim), (ini, _) in zip(js, js[1:], strict=False):
         assert (ini - fim).days == 1
     assert all((f.year - i.year) <= 10 for i, f in js)
+
+
+def test_sgs_ultimo_usa_janela_recente_e_devolve_o_ultimo_ponto():
+    urls = []
+
+    def obter(url):
+        urls.append(url)
+        return [{"data": "01/11/2026", "valor": "0.1"}, {"data": "01/12/2026", "valor": "0.2"}]
+
+    assert sgs.ultimo("433", obter=obter, hoje=date(2026, 12, 13)) == {"data": "2026-12-01", "valor": "0.2"}
+    assert "ultimos" not in urls[0] and "dataFinal=13/12/2026" in urls[0]
+    with pytest.raises(ErroColeta, match="sem dados"):
+        sgs.ultimo("433", obter=lambda u: [], hoje=date(2026, 12, 13))
 
 
 def test_janelas_com_29_de_fevereiro():
@@ -179,13 +192,13 @@ def test_resposta_vazia_e_erro_e_nao_sobrescreve(tmp_path: Path):
 
 
 def test_serie_nao_implementada_ou_semimanual_e_ignorada(tmp_path: Path):
-    series = [_serie("pib", "sidra", "5932"), _serie("rj", "serasa", "x", "semimanual")]
-    res = executar.coletar(["pib", "rj"], raiz=tmp_path, series=series, obter=_sgs_falso)
+    series = [_serie("balanca", "comexstat", "saldo"), _serie("rj", "serasa", "x", "semimanual")]
+    res = executar.coletar(["balanca", "rj"], raiz=tmp_path, series=series, obter=_sgs_falso)
     assert [r.status for r in res] == ["ignorada", "ignorada"]
 
 
 def test_sem_ids_coleta_so_o_que_e_automatico_e_implementado(tmp_path: Path):
-    series = [_serie("a"), _serie("pib", "sidra", "5932"), _serie("rj", "serasa", "x", "semimanual")]
+    series = [_serie("a"), _serie("balanca", "comexstat", "saldo"), _serie("rj", "serasa", "x", "semimanual")]
     res = executar.coletar(raiz=tmp_path, series=series, obter=_sgs_falso, inicio=date(2024, 1, 1))
     assert [r.serie_id for r in res] == ["a"]
 
@@ -228,10 +241,98 @@ def test_verificar():
 
 
 def test_cli_coletar_serie_nao_implementada(capsys):
-    assert cli.main(["coletar", "--serie", "pib_trimestral"]) == 2
+    assert cli.main(["coletar", "--serie", "balanca_saldo"]) == 2
     assert "ignorada" in capsys.readouterr().out
 
 
 def test_cli_coletar_id_desconhecido(capsys):
     assert cli.main(["coletar", "--serie", "xyz"]) == 2
     assert "fora do catálogo" in capsys.readouterr().err
+
+
+# ---------- sidra ----------
+CABECALHO_SIDRA = {
+    "NC": "Nível Territorial (Código)",
+    "V": "Valor",
+    "D1C": "Brasil (Código)",
+    "D2C": "Variável (Código)",
+    "D3C": "Trimestre (Código)",
+    "D4C": "Setores e subsetores (Código)",
+}
+CODIGO_PIB = "5932:6561+6562+6564:11255=90707"
+
+
+def _linha_sidra(valor, variavel, periodo):
+    return {"NC": "1", "V": valor, "D1C": "1", "D2C": variavel, "D3C": periodo, "D4C": "90707"}
+
+
+def test_sidra_interpretar_codigo():
+    assert sidra.interpretar_codigo(CODIGO_PIB) == ("5932", ["6561", "6562", "6564"], "11255", "90707")
+    with pytest.raises(ErroColeta, match="fora do formato"):
+        sidra.interpretar_codigo("5932")
+
+
+def test_sidra_url():
+    url = sidra._url(CODIGO_PIB, "all")
+    assert url == "https://apisidra.ibge.gov.br/values/t/5932/n1/all/v/6561,6562,6564/p/all/c11255/90707"
+    assert sidra._url(CODIGO_PIB, "last").endswith("/p/last/c11255/90707")
+
+
+def test_sidra_converte_ordena_e_pula_valores_ausentes():
+    dados = [
+        CABECALHO_SIDRA,
+        _linha_sidra("-0.4", "6564", "202603"),
+        _linha_sidra("1.2", "6564", "202602"),
+        _linha_sidra("...", "6564", "202604"),
+        _linha_sidra("2.1", "6561", "202603"),
+    ]
+    r = sidra.buscar(CODIGO_PIB, date(2000, 1, 1), obter=lambda u: dados)
+    assert r == [
+        {"data": "2026-04-01", "variavel": "6564", "valor": "1.2"},
+        {"data": "2026-07-01", "variavel": "6561", "valor": "2.1"},
+        {"data": "2026-07-01", "variavel": "6564", "valor": "-0.4"},
+    ]
+
+
+def test_sidra_filtra_pelo_inicio_e_ultimo():
+    dados = [CABECALHO_SIDRA, _linha_sidra("1", "6564", "199901"), _linha_sidra("-0.4", "6564", "202603")]
+    assert [x["data"] for x in sidra.buscar(CODIGO_PIB, date(2000, 1, 1), obter=lambda u: dados)] == ["2026-07-01"]
+    assert sidra.ultimo(CODIGO_PIB, obter=lambda u: dados) == {
+        "data": "2026-07-01",
+        "variavel": "6564",
+        "valor": "-0.4",
+    }
+
+
+def test_sidra_formato_inesperado():
+    with pytest.raises(ErroColeta, match="sem cabeçalho"):
+        sidra.buscar(CODIGO_PIB, date(2000, 1, 1), obter=lambda u: [])
+    with pytest.raises(ErroColeta, match="cabeçalho do SIDRA inesperado"):
+        sidra.buscar(
+            CODIGO_PIB, date(2000, 1, 1), obter=lambda u: [{"V": "Valor"}, _linha_sidra("1", "6564", "202603")]
+        )
+    with pytest.raises(ErroColeta, match="trimestre inesperado"):
+        sidra.buscar(
+            CODIGO_PIB, date(2000, 1, 1), obter=lambda u: [CABECALHO_SIDRA, _linha_sidra("1", "6564", "202607")]
+        )
+
+
+def test_coletar_pib_grava_colunas_do_sidra(tmp_path: Path):
+    s = _serie("pib_trimestral", "sidra", CODIGO_PIB)
+    dados = [CABECALHO_SIDRA, _linha_sidra("-0.4", "6564", "202603")]
+    res = executar.coletar(["pib_trimestral"], raiz=tmp_path, series=[s], obter=lambda u: dados)
+    assert [(r.status, r.linhas) for r in res] == [("ok", 1)]
+    linhas = (tmp_path / "data/series/pib_trimestral.csv").read_text(encoding="utf-8").splitlines()
+    assert linhas == ["data,variavel,valor", "2026-07-01,6564,-0.4"]
+
+
+def test_verificar_inclui_sidra():
+    s = _serie("pib_trimestral", "sidra", CODIGO_PIB)
+    dados = [CABECALHO_SIDRA, _linha_sidra("-0.4", "6564", "202603")]
+    saida = executar.verificar(series=[s], obter=lambda u: dados)
+    assert saida[0][1] == "ok" and saida[0][2]["valor"] == "-0.4"
+
+
+def test_catalogo_rejeita_codigo_sidra_invalido():
+    erros = catalogo.validar([_serie("p", "sidra", "5932")])
+    assert any("fora do formato" in e for e in erros)

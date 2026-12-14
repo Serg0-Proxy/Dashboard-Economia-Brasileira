@@ -1,17 +1,17 @@
 id,nome,grupo,fonte,sistema,codigo,frequencia,unidade,inicio,coleta,url_fonte,status
 ipca_mensal,IPCA variação mensal,precos_juros,Banco Central (IBGE),sgs,433,mensal,% a.m.,,api,,a_confirmar
 ipca_12m,IPCA acumulado em 12 meses,precos_juros,Banco Central (IBGE),sgs,13522,mensal,% a.a.,,api,,a_confirmar
-selic_meta,Meta da taxa Selic,precos_juros,Banco Central,sgs,432,diaria,% a.a.,,api,,a_confirmar
-pib_trimestral,PIB variação trimestral,atividade_emprego,IBGE,sidra,5932,trimestral,%,,api,,a_confirmar
-desocupacao_pnadc,Taxa de desocupação (PNAD Contínua),atividade_emprego,IBGE,sgs,24369,mensal,%,2012-01,api,,a_confirmar
-focus_ipca,Expectativa Focus para o IPCA do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:IPCA,semanal,% a.a.,,api,,a_confirmar
-focus_pib,Expectativa Focus para o PIB do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:PIB Total,semanal,%,,api,,a_confirmar
-focus_cambio,Expectativa Focus para o câmbio do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:Câmbio,semanal,R$/US$,,api,,a_confirmar
-focus_selic,Expectativa Focus para a Selic do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:Selic,semanal,% a.a.,,api,,a_confirmar
-cambio_ptax,Dólar comercial (PTAX venda),externo,Banco Central,sgs,1,diaria,R$/US$,,api,,a_confirmar
+selic_meta,Meta da taxa Selic,precos_juros,Banco Central,sgs,432,diaria,% a.a.,,api,https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados,confirmado
+pib_trimestral,PIB variação trimestral,atividade_emprego,IBGE,sidra,5932:6561+6562+6564:11255=90707,trimestral,%,,api,,a_confirmar
+desocupacao_pnadc,Taxa de desocupação (PNAD Contínua),atividade_emprego,IBGE,sgs,24369,mensal,%,2012-01,api,https://api.bcb.gov.br/dados/serie/bcdata.sgs.24369/dados,confirmado
+focus_ipca,Expectativa Focus para o IPCA do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:IPCA,semanal,% a.a.,,api,https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais,confirmado
+focus_pib,Expectativa Focus para o PIB do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:PIB Total,semanal,%,,api,https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais,confirmado
+focus_cambio,Expectativa Focus para o câmbio do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:Câmbio,semanal,R$/US$,,api,https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais,confirmado
+focus_selic,Expectativa Focus para a Selic do ano,expectativas,Banco Central (Focus),olinda,ExpectativasMercadoAnuais:Selic,semanal,% a.a.,,api,https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais,confirmado
+cambio_ptax,Dólar comercial (PTAX venda),externo,Banco Central,sgs,1,diaria,R$/US$,,api,https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados,confirmado
 balanca_saldo,Saldo da balança comercial,externo,MDIC (Comex Stat),comexstat,saldo,mensal,US$,,api,,a_confirmar
-divida_bruta_pib,Dívida bruta do governo geral,contas_publicas,Banco Central,sgs,13762,mensal,% do PIB,,api,,a_confirmar
-divida_liquida_pib,Dívida líquida do setor público,contas_publicas,Banco Central,sgs,4513,mensal,% do PIB,,api,,a_confirmar
+divida_bruta_pib,Dívida bruta do governo geral,contas_publicas,Banco Central,sgs,13762,mensal,% do PIB,,api,https://api.bcb.gov.br/dados/serie/bcdata.sgs.13762/dados,confirmado
+divida_liquida_pib,Dívida líquida do setor público,contas_publicas,Banco Central,sgs,4513,mensal,% do PIB,,api,https://api.bcb.gov.br/dados/serie/bcdata.sgs.4513/dados,confirmado
 inadimplencia_total,Inadimplência da carteira de crédito (total),credito_empresas,Banco Central,sgs,21082,mensal,%,,api,https://dadosabertos.bcb.gov.br/dataset/21082-inadimplencia-da-carteira-de-credito---total,confirmado
 inadimplencia_pf,Inadimplência da carteira de crédito (pessoas físicas),credito_empresas,Banco Central,sgs,21084,mensal,%,2011-03,api,https://dadosabertos.bcb.gov.br/dataset/21084-inadimplencia-da-carteira-de-credito---pessoas-fisicas---total,confirmado
 inadimplencia_pj,Inadimplência da carteira de crédito (pessoas jurídicas),credito_empresas,Banco Central,sgs,21083,mensal,%,,api,https://dadosabertos.bcb.gov.br/dataset/21083-inadimplencia-da-carteira-de-credito---pessoas-juridicas---total,confirmado

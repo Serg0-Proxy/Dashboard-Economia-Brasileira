@@ -45,6 +45,8 @@ def _cmd_verificar(_: argparse.Namespace) -> int:
     for s, status, ponto in saida:
         ultimo = f"{ponto['data']}  {ponto.get('valor', ponto.get('mediana', ''))}" if ponto else ""
         print(f"{s.id:<22} {s.sistema:<7} {s.codigo:<42} {status:<8} {ultimo}")
+    if any("HTTP 503" in st for _, st, _ in saida):
+        print("\nO servidor devolveu HTTP 503 (indisponível). Costuma ser temporário: tente de novo em alguns minutos.")
     print("\nConfira se o último valor condiz com o indicador do catálogo antes de marcar a série como confirmada.")
     return 1 if any(st != "ok" for _, st, _ in saida) else 0
 

@@ -12,6 +12,7 @@ URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados"
 # O SGS limita a janela de consulta de séries diárias; 10 anos é o teto usado aqui por segurança.
 JANELA_ANOS = 10
 COLUNAS = ("data", "valor")
+JANELA_ULTIMO_DIAS = 540
 
 
 def janelas(inicio: date, fim: date, anos: int = JANELA_ANOS) -> list[tuple[date, date]]:
@@ -57,12 +58,10 @@ def buscar(codigo: str, inicio: date, fim: date, *, obter: Callable[[str], Any] 
     return [por_data[d] for d in sorted(por_data)]
 
 
-def ultimo(codigo: str, *, obter: Callable[[str], Any] = obter_json) -> dict[str, str]:
-    """Último ponto da série (usado para conferir se o código existe)."""
-    dados = obter(f"{URL.format(codigo=codigo)}/ultimos/1?formato=json")
-    if not isinstance(dados, list) or not dados:
-        raise ErroColeta(f"SGS {codigo} sem dados")
-    convertida = _converter(dados[-1])
-    if convertida is None:
-        raise ErroColeta(f"SGS {codigo}: último valor vazio")
-    return convertida
+def ultimo(codigo: str, *, obter: Callable[[str], Any] = obter_json, hoje: date | None = None) -> dict[str, str]:
+    """Último ponto da série, buscado numa janela recente (o endpoint /ultimos/N do SGS devolve 503)."""
+    hoje = hoje or date.today()
+    linhas = buscar(codigo, hoje - timedelta(days=JANELA_ULTIMO_DIAS), hoje, obter=obter)
+    if not linhas:
+        raise ErroColeta(f"SGS {codigo} sem dados nos últimos {JANELA_ULTIMO_DIAS} dias")
+    return linhas[-1]
