@@ -1,0 +1,18 @@
+# Ambiente virtual e cache
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Banco SQLite reconstruído pelo pipeline (a fonte da verdade são os CSVs em data/)
+*.db
+
+# Site gerado (o deploy.yml cria e publica sozinho)
+site/
+
+.DS_Store
+Thumbs.db
+.coverage
