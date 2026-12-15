@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from economia_brasil import catalogo, config
-from economia_brasil.coleta import olinda, sgs, sidra
-from economia_brasil.coleta.http import ErroColeta, obter_json
+from economia_brasil.coleta import comexstat, olinda, sgs, sidra
+from economia_brasil.coleta.http import ErroColeta, enviar_json, obter_json
 
-SISTEMAS_IMPLEMENTADOS = ("sgs", "olinda", "sidra")
+SISTEMAS_IMPLEMENTADOS = ("sgs", "olinda", "sidra", "comexstat")
 INICIO_PADRAO = date(2000, 1, 1)
 PAUSA_ENTRE_SERIES = 1.0  # segundos; evita rajada de requisições à mesma fonte
 COLUNAS_LOG = ("coletado_em", "serie_id", "linhas", "primeira_data", "ultima_data", "status", "mensagem")
@@ -37,11 +37,15 @@ def _inicio(serie: catalogo.Serie, pedido: date) -> date:
     return max(pedido, date(int(ano), int(mes), 1))
 
 
-def _buscar(serie: catalogo.Serie, inicio: date, fim: date, obter: Callable[[str], Any]):
+def _buscar(
+    serie: catalogo.Serie, inicio: date, fim: date, obter: Callable[[str], Any], enviar: Callable[[str, Any], Any]
+):
     if serie.sistema == "sgs":
         return sgs.COLUNAS, sgs.buscar(serie.codigo, inicio, fim, obter=obter)
     if serie.sistema == "sidra":
         return sidra.COLUNAS, sidra.buscar(serie.codigo, inicio, obter=obter)
+    if serie.sistema == "comexstat":
+        return comexstat.COLUNAS, comexstat.buscar(inicio, fim, enviar=enviar)
     endpoint, _, indicador = serie.codigo.partition(":")
     return olinda.COLUNAS, olinda.buscar(endpoint, indicador, inicio, obter=obter)
 
@@ -85,6 +89,7 @@ def coletar(
     raiz: Path = config.RAIZ,
     series: list[catalogo.Serie] | None = None,
     obter: Callable[[str], Any] = obter_json,
+    enviar: Callable[[str, Any], Any] = enviar_json,
 ) -> list[Resultado]:
     """Coleta as séries pedidas (ou todas as automáticas e implementadas) e grava `data/series/<id>.csv`."""
     series = series if series is not None else catalogo.carregar()
@@ -110,7 +115,7 @@ def coletar(
             time.sleep(PAUSA_ENTRE_SERIES)
         primeira = False
         try:
-            colunas, linhas = _buscar(s, _inicio(s, inicio), fim, obter)
+            colunas, linhas = _buscar(s, _inicio(s, inicio), fim, obter, enviar)
             if not linhas:
                 raise ErroColeta("a fonte não devolveu nenhum dado")
             escrever_csv(raiz / "data" / "series" / f"{s.id}.csv", colunas, linhas)
@@ -124,7 +129,10 @@ def coletar(
 
 
 def verificar(
-    *, series: list[catalogo.Serie] | None = None, obter: Callable[[str], Any] = obter_json
+    *,
+    series: list[catalogo.Serie] | None = None,
+    obter: Callable[[str], Any] = obter_json,
+    enviar: Callable[[str, Any], Any] = enviar_json,
 ) -> list[tuple[catalogo.Serie, str, dict[str, str] | None]]:
     """Consulta o ponto mais recente de cada série automática: confirma que o código existe e responde."""
     series = series if series is not None else catalogo.carregar()
@@ -141,6 +149,8 @@ def verificar(
                 ponto = sgs.ultimo(s.codigo, obter=obter)
             elif s.sistema == "sidra":
                 ponto = sidra.ultimo(s.codigo, obter=obter)
+            elif s.sistema == "comexstat":
+                ponto = comexstat.ultimo(enviar=enviar)
             else:
                 endpoint, _, indicador = s.codigo.partition(":")
                 ponto = olinda.ultimo(endpoint, indicador, obter=obter)

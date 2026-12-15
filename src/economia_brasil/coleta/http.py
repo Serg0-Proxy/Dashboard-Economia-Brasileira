@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 import requests
@@ -15,17 +16,11 @@ class ErroColeta(Exception):
     """Falha ao obter ou interpretar dados de uma fonte."""
 
 
-def obter_json(url: str, *, tentativas: int = 5, espera: float = 3.0, sessao: Any = None) -> Any:
-    """GET que devolve o JSON da resposta.
-
-    Tenta de novo, com espera crescente, em erro de conexão, timeout e HTTP 429/5xx. Outros erros HTTP e JSON inválido
-    falham na hora, com `ErroColeta`.
-    """
-    sessao = sessao or requests.Session()
+def _com_tentativas(fazer: Callable[[], Any], url: str, tentativas: int, espera: float) -> Any:
     ultimo = "sem tentativas"
     for n in range(1, tentativas + 1):
         try:
-            resp = sessao.get(url, timeout=30, headers=CABECALHOS)
+            resp = fazer()
             if resp.status_code in STATUS_TEMPORARIOS:
                 ultimo = f"HTTP {resp.status_code}"
             else:
@@ -38,3 +33,21 @@ def obter_json(url: str, *, tentativas: int = 5, espera: float = 3.0, sessao: An
         if n < tentativas:
             time.sleep(espera * n)
     raise ErroColeta(f"{url}: falhou após {tentativas} tentativas ({ultimo})")
+
+
+def obter_json(url: str, *, tentativas: int = 5, espera: float = 3.0, sessao: Any = None) -> Any:
+    """GET que devolve o JSON da resposta.
+
+    Tenta de novo, com espera crescente, em erro de conexão, timeout e HTTP 429/5xx. Outros erros HTTP e
+    JSON inválido falham na hora, com `ErroColeta`.
+    """
+    sessao = sessao or requests.Session()
+    return _com_tentativas(lambda: sessao.get(url, timeout=30, headers=CABECALHOS), url, tentativas, espera)
+
+
+def enviar_json(url: str, corpo: Any, *, tentativas: int = 5, espera: float = 3.0, sessao: Any = None) -> Any:
+    """POST com corpo JSON que devolve o JSON da resposta, com as mesmas regras de `obter_json`."""
+    sessao = sessao or requests.Session()
+    return _com_tentativas(
+        lambda: sessao.post(url, json=corpo, timeout=30, headers=CABECALHOS), url, tentativas, espera
+    )

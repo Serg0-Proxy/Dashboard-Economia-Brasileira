@@ -6,7 +6,7 @@ import pytest
 import requests
 
 from economia_brasil import catalogo, cli
-from economia_brasil.coleta import executar, http, olinda, sgs, sidra
+from economia_brasil.coleta import comexstat, executar, http, olinda, sgs, sidra
 from economia_brasil.coleta.http import ErroColeta
 
 
@@ -38,6 +38,10 @@ class SessaoFalsa:
         if isinstance(r, Exception):
             raise r
         return r
+
+    def post(self, url, json=None, **kw):
+        self.corpos = [*getattr(self, "corpos", []), json]
+        return self.get(url)
 
 
 def test_http_tenta_de_novo_em_erro_de_conexao():
@@ -192,13 +196,13 @@ def test_resposta_vazia_e_erro_e_nao_sobrescreve(tmp_path: Path):
 
 
 def test_serie_nao_implementada_ou_semimanual_e_ignorada(tmp_path: Path):
-    series = [_serie("balanca", "comexstat", "saldo"), _serie("rj", "serasa", "x", "semimanual")]
+    series = [_serie("balanca", "serasa", "saldo"), _serie("rj", "serasa", "x", "semimanual")]
     res = executar.coletar(["balanca", "rj"], raiz=tmp_path, series=series, obter=_sgs_falso)
     assert [r.status for r in res] == ["ignorada", "ignorada"]
 
 
 def test_sem_ids_coleta_so_o_que_e_automatico_e_implementado(tmp_path: Path):
-    series = [_serie("a"), _serie("balanca", "comexstat", "saldo"), _serie("rj", "serasa", "x", "semimanual")]
+    series = [_serie("a"), _serie("balanca", "serasa", "saldo"), _serie("rj", "serasa", "x", "semimanual")]
     res = executar.coletar(raiz=tmp_path, series=series, obter=_sgs_falso, inicio=date(2024, 1, 1))
     assert [r.serie_id for r in res] == ["a"]
 
@@ -241,7 +245,7 @@ def test_verificar():
 
 
 def test_cli_coletar_serie_nao_implementada(capsys):
-    assert cli.main(["coletar", "--serie", "balanca_saldo"]) == 2
+    assert cli.main(["coletar", "--serie", "cnpjs_negativados"]) == 2
     assert "ignorada" in capsys.readouterr().out
 
 
@@ -336,3 +340,90 @@ def test_verificar_inclui_sidra():
 def test_catalogo_rejeita_codigo_sidra_invalido():
     erros = catalogo.validar([_serie("p", "sidra", "5932")])
     assert any("fora do formato" in e for e in erros)
+
+
+def test_http_post_envia_corpo_e_tenta_de_novo():
+    sessao = SessaoFalsa(RespostaFalsa(503), RespostaFalsa(corpo={"ok": True}))
+    assert http.enviar_json("u", {"a": 1}, sessao=sessao, espera=0) == {"ok": True}
+    assert sessao.corpos == [{"a": 1}, {"a": 1}]
+
+
+# ---------- comexstat ----------
+def _resposta_comex(*meses_e_valores):
+    lista = [{"year": str(a), "monthNumber": f"{m:02d}", "metricFOB": str(v)} for a, m, v in meses_e_valores]
+    return {"data": {"list": lista}, "success": True, "message": None}
+
+
+def test_comexstat_janelas_mensais():
+    js = comexstat.janelas(date(2000, 1, 15), date(2026, 12, 13))
+    assert js[0] == (date(2000, 1, 1), date(2004, 12, 1))
+    assert js[1][0] == date(2005, 1, 1) and js[-1][1] == date(2026, 12, 1)
+    assert len(js) == 6
+    assert comexstat.janelas(date(2026, 9, 1), date(2026, 9, 30)) == [(date(2026, 9, 1), date(2026, 9, 1))]
+
+
+def test_comexstat_corpo():
+    assert comexstat._corpo("export", date(2026, 8, 1), date(2026, 9, 1)) == {
+        "flow": "export",
+        "monthDetail": True,
+        "period": {"from": "2026-08", "to": "2026-09"},
+        "filters": [],
+        "details": [],
+        "metrics": ["metricFOB"],
+    }
+
+
+def test_comexstat_calcula_saldo_por_mes():
+    def enviar(url, corpo):
+        assert url == comexstat.URL
+        if corpo["flow"] == "export":
+            return _resposta_comex((2026, 9, 34000), (2026, 8, 30000))
+        return _resposta_comex((2026, 8, 25000), (2026, 9, 26000))
+
+    r = comexstat.buscar(date(2026, 8, 1), date(2026, 9, 1), enviar=enviar)
+    assert r == [
+        {"data": "2026-08-01", "exportacao": "30000", "importacao": "25000", "saldo": "5000"},
+        {"data": "2026-09-01", "exportacao": "34000", "importacao": "26000", "saldo": "8000"},
+    ]
+
+
+def test_comexstat_falha_com_mes_so_em_um_fluxo():
+    def enviar(url, corpo):
+        return _resposta_comex((2026, 9, 1)) if corpo["flow"] == "export" else _resposta_comex()
+
+    with pytest.raises(ErroColeta, match="apenas um dos fluxos"):
+        comexstat.buscar(date(2026, 9, 1), date(2026, 9, 1), enviar=enviar)
+
+
+def test_comexstat_resposta_invalida():
+    for ruim in ({"success": False, "message": "erro"}, {"success": True, "data": {}}, []):
+        with pytest.raises(ErroColeta):
+            comexstat.buscar(date(2026, 9, 1), date(2026, 9, 1), enviar=lambda u, c, r=ruim: r)
+    with pytest.raises(ErroColeta, match="fora do formato"):
+        comexstat.buscar(
+            date(2026, 9, 1),
+            date(2026, 9, 1),
+            enviar=lambda u, c: {"success": True, "data": {"list": [{"year": "2026"}]}},
+        )
+
+
+def test_comexstat_ultimo_usa_saldo_como_valor():
+    def enviar(url, corpo):
+        return _resposta_comex((2026, 9, 34000)) if corpo["flow"] == "export" else _resposta_comex((2026, 9, 26000))
+
+    r = comexstat.ultimo(enviar=enviar, hoje=date(2026, 12, 13))
+    assert r["data"] == "2026-09-01" and r["valor"] == "8000"
+
+
+def test_coletar_balanca_grava_colunas(tmp_path: Path):
+    s = _serie("balanca_saldo", "comexstat", "saldo")
+
+    def enviar(url, corpo):
+        return _resposta_comex((2026, 9, 34000)) if corpo["flow"] == "export" else _resposta_comex((2026, 9, 26000))
+
+    res = executar.coletar(
+        ["balanca_saldo"], raiz=tmp_path, series=[s], enviar=enviar, inicio=date(2026, 9, 1), fim=date(2026, 9, 30)
+    )
+    assert [(r.status, r.linhas) for r in res] == [("ok", 1)]
+    linhas = (tmp_path / "data/series/balanca_saldo.csv").read_text(encoding="utf-8").splitlines()
+    assert linhas == ["data,exportacao,importacao,saldo", "2026-09-01,34000,26000,8000"]

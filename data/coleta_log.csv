@@ -1,3 +1,18 @@
 coletado_em,serie_id,linhas,primeira_data,ultima_data,status,mensagem
 2026-12-14T12:06:26+00:00,pib_trimestral,0,,,erro,"https://apisidra.ibge.gov.br/values/t/5932/n1/all/v/6561,6562,6564/p/all/c11255/90707: falhou após 5 tentativas (ConnectionError)"
-2026-12-14T12:28:25-03:00,pib_trimestral,321,2000-01-01,2026-07-01,ok,
+2026-12-14T21:56:58-03:00,ipca_mensal,323,2000-01-01,2026-11-01,ok,
+2026-12-14T21:57:01-03:00,ipca_12m,323,2000-01-01,2026-11-01,ok,
+2026-12-14T21:57:02-03:00,selic_meta,9845,2000-01-01,2026-12-14,ok,
+2026-12-14T21:57:04-03:00,pib_trimestral,321,2000-01-01,2026-07-01,ok,
+2026-12-14T21:57:06-03:00,desocupacao_pnadc,176,2012-03-01,2026-10-01,ok,
+2026-12-14T21:57:11-03:00,focus_ipca,49062,2000-01-03,2026-12-11,ok,
+2026-12-14T21:57:21-03:00,focus_pib,39862,2000-01-03,2026-12-11,ok,
+2026-12-14T21:57:25-03:00,focus_cambio,39785,2000-01-03,2026-12-11,ok,
+2026-12-14T21:57:31-03:00,focus_selic,39962,2000-01-03,2026-12-11,ok,
+2026-12-14T21:57:35-03:00,cambio_ptax,6768,2000-01-03,2026-12-14,ok,
+2026-12-14T21:57:41-03:00,balanca_saldo,323,2000-01-01,2026-11-01,ok,
+2026-12-14T21:57:42-03:00,divida_bruta_pib,239,2006-12-01,2026-10-01,ok,
+2026-12-14T21:57:44-03:00,divida_liquida_pib,299,2001-12-01,2026-10-01,ok,
+2026-12-14T21:57:46-03:00,inadimplencia_total,0,,,erro,https://api.bcb.gov.br/dados/serie/bcdata.sgs.21082/dados?formato=json&dataInicial=01/01/2000&dataFinal=31/12/2009: 404 Client Error: Not Found for url: https://api.bcb.gov.br/dados/serie/bcdata.sgs.21082/dados?formato=json&dataInicial=01/01/2000&dataFinal=31/12/2009
+2026-12-14T21:57:47-03:00,inadimplencia_pf,188,2011-03-01,2026-10-01,ok,
+2026-12-14T21:57:49-03:00,inadimplencia_pj,0,,,erro,https://api.bcb.gov.br/dados/serie/bcdata.sgs.21083/dados?formato=json&dataInicial=01/01/2000&dataFinal=31/12/2009: 404 Client Error: Not Found for url: https://api.bcb.gov.br/dados/serie/bcdata.sgs.21083/dados?formato=json&dataInicial=01/01/2000&dataFinal=31/12/2009
