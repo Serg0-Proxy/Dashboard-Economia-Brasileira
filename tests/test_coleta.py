@@ -7,7 +7,7 @@ import requests
 
 from economia_brasil import catalogo, cli
 from economia_brasil.coleta import comexstat, executar, http, olinda, sgs, sidra
-from economia_brasil.coleta.http import ErroColeta
+from economia_brasil.coleta.http import ErroColeta, ErroNaoEncontrado
 
 
 # ---------- http ----------
@@ -58,7 +58,7 @@ def test_http_desiste_depois_das_tentativas():
 
 def test_http_404_falha_sem_repetir():
     sessao = SessaoFalsa(RespostaFalsa(404))
-    with pytest.raises(ErroColeta):
+    with pytest.raises(ErroNaoEncontrado):
         http.obter_json("u", sessao=sessao, espera=0)
     assert sessao.chamadas == 1
 
@@ -87,7 +87,7 @@ def test_sgs_ultimo_usa_janela_recente_e_devolve_o_ultimo_ponto():
 
     assert sgs.ultimo("433", obter=obter, hoje=date(2026, 12, 13)) == {"data": "2026-12-01", "valor": "0.2"}
     assert "ultimos" not in urls[0] and "dataFinal=13/12/2026" in urls[0]
-    with pytest.raises(ErroColeta, match="sem dados"):
+    with pytest.raises(ErroColeta, match="nenhuma janela"):
         sgs.ultimo("433", obter=lambda u: [], hoje=date(2026, 12, 13))
 
 
@@ -427,3 +427,21 @@ def test_coletar_balanca_grava_colunas(tmp_path: Path):
     assert [(r.status, r.linhas) for r in res] == [("ok", 1)]
     linhas = (tmp_path / "data/series/balanca_saldo.csv").read_text(encoding="utf-8").splitlines()
     assert linhas == ["data,exportacao,importacao,saldo", "2026-09-01,34000,26000,8000"]
+
+
+def test_sgs_pula_janelas_anteriores_ao_inicio_da_serie():
+    def obter(url):
+        if "dataInicial=01/01/2000" in url:
+            raise ErroNaoEncontrado("404")
+        return [{"data": "01/03/2011", "valor": "2.5"}]
+
+    r = sgs.buscar("21082", date(2000, 1, 1), date(2015, 1, 1), obter=obter)
+    assert r == [{"data": "2011-03-01", "valor": "2.5"}]
+
+
+def test_sgs_erro_se_todas_as_janelas_derem_404():
+    def obter(url):
+        raise ErroNaoEncontrado("404")
+
+    with pytest.raises(ErroColeta, match="nenhuma janela"):
+        sgs.buscar("999", date(2000, 1, 1), date(2015, 1, 1), obter=obter)

@@ -42,7 +42,7 @@ def test_cli_catalogo(capsys):
     assert cli.main(["catalogo"]) == 0
     saida = capsys.readouterr().out
     assert "inadimplencia_pf" in saida
-    assert "19 séries, 18 com código confirmado" in saida
+    assert "19 séries, 19 com código confirmado" in saida
 
 
 def test_cli_validar(capsys):

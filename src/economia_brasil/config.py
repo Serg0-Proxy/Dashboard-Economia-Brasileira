@@ -6,6 +6,9 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 CAMINHO_CATALOGO = RAIZ / "data" / "catalogo_series.csv"
+PASTA_SERIES = RAIZ / "data" / "series"
+PASTA_MANUAL = RAIZ / "data" / "manual"
+CAMINHO_BANCO = RAIZ / "data" / "economia.db"
 
 GRUPOS = {
     "precos_juros": "Preços e juros",

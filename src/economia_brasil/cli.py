@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import date
+from pathlib import Path
 
-from economia_brasil import __version__, catalogo, config
+from economia_brasil import __version__, armazenamento, banco, catalogo, config, importar
 from economia_brasil.coleta import executar
 
 
@@ -51,6 +52,49 @@ def _cmd_verificar(_: argparse.Namespace) -> int:
     return 1 if any(st != "ok" for _, st, _ in saida) else 0
 
 
+def _cmd_importar(args: argparse.Namespace) -> int:
+    codigo = 0
+    for arquivo in args.arquivo:
+        try:
+            resultados = importar.importar(arquivo)
+        except (importar.ErroImportacao, OSError) as e:
+            print(f"ERRO: {arquivo.name}: {e}", file=sys.stderr)
+            codigo = 1
+            continue
+        for r in resultados:
+            periodo = f"{r.primeira_data} a {r.ultima_data}"
+            print(f"{r.serie_id:<22} {r.linhas_do_arquivo} meses do arquivo ({periodo}); {r.total_no_csv} no CSV")
+    return codigo
+
+
+def _cmd_validar(_: argparse.Namespace) -> int:
+    rel = armazenamento.validar()
+    for aviso in rel.avisos:
+        print(f"AVISO: {aviso}")
+    for erro in rel.erros:
+        print(f"ERRO: {erro}", file=sys.stderr)
+    if not rel.erros:
+        print(f"Dados ok ({len(rel.avisos)} aviso(s)).")
+    return 1 if rel.erros else 0
+
+
+def _cmd_banco(args: argparse.Namespace) -> int:
+    con = banco.construir(destino=args.saida)
+    total = con.execute("SELECT COUNT(*) FROM v_cobertura").fetchone()[0]
+    con.close()
+    print(f"Banco criado em {args.saida} com {total} séries.")
+    return 0
+
+
+def _cmd_status(_: argparse.Namespace) -> int:
+    con = banco.construir()
+    for id_, sistema, status, linhas, primeira, ultima in con.execute(banco.consulta("cobertura")):
+        periodo = f"{primeira} a {ultima}" if linhas else "sem dados"
+        print(f"{id_:<22} {sistema:<10} {status:<12} {linhas or 0:>6} linhas  {periodo}")
+    con.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="economia", description="Dashboard da economia brasileira.")
     parser.add_argument("--versao", action="version", version=f"%(prog)s {__version__}")
@@ -64,5 +108,13 @@ def main(argv: list[str] | None = None) -> int:
     c.set_defaults(func=_cmd_coletar)
     v = sub.add_parser("verificar", help="confere se os códigos das séries respondem nas fontes")
     v.set_defaults(func=_cmd_verificar)
+    i = sub.add_parser("importar-serasa", help="importa planilhas exportadas da Serasa para data/manual/")
+    i.add_argument("arquivo", nargs="+", type=Path, help="arquivo .xlsx exportado em 'Gerar histórico de indicadores'")
+    i.set_defaults(func=_cmd_importar)
+    sub.add_parser("validar", help="confere os CSVs de data/series e data/manual").set_defaults(func=_cmd_validar)
+    b = sub.add_parser("banco", help="recria o banco SQLite a partir dos CSVs")
+    b.add_argument("--saida", type=Path, default=config.CAMINHO_BANCO)
+    b.set_defaults(func=_cmd_banco)
+    sub.add_parser("status", help="mostra a cobertura de cada série (consulta SQL)").set_defaults(func=_cmd_status)
     args = parser.parse_args(argv)
     return args.func(args)

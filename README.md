@@ -2,7 +2,7 @@
 
 Projeto de análise de dados que reúne em um só painel os principais indicadores da economia brasileira (inflação, juros, PIB, emprego, câmbio, contas públicas e crédito) e compara o que o mercado esperava, segundo o Boletim Focus, com o que de fato aconteceu. Os dados vêm de fontes oficiais, o pipeline e os cálculos são feitos em Python e SQL, e o resultado é um dashboard em HTML publicado no GitHub Pages.
 
-Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. O andamento completo está em [Como funciona](#como-funciona).
+Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. A etapa 2 (armazenamento) também: a importação dos dados da Serasa, a validação dos CSVs e o banco SQLite estão prontos e foram testados com os dados reais. O andamento completo está em [Como funciona](#como-funciona).
 
 ## Dados
 
@@ -14,7 +14,7 @@ Todas as séries são descritas em um único arquivo, `data/catalogo_series.csv`
 | `nome`, `unidade` | nome e unidade de medida |
 | `grupo` | grupo temático do indicador (os seis grupos abaixo) |
 | `fonte`, `sistema`, `codigo` | instituição, sistema de acesso (`sgs`, `sidra`, `olinda`, `comexstat` ou `serasa`) e código da série |
-| `frequencia` | `diaria`, `semanal`, `mensal` ou `trimestral` |
+| `frequencia` | `diaria`, `semanal`, `mensal` ou `trimestral` (frequência dos dados na fonte) |
 | `inicio` | primeiro mês com dado (`AAAA-MM`), quando conhecido |
 | `coleta` | `api` ou `semimanual` (sem API, com a fonte citada em `url_fonte`) |
 | `status` | `confirmado` (código conferido na fonte oficial) ou `a_confirmar` |
@@ -28,7 +28,7 @@ Indicadores previstos, por grupo:
 - Contas públicas: dívida bruta e dívida líquida, em % do PIB
 - Crédito e empresas: inadimplência da carteira de crédito (total, pessoas físicas e jurídicas), CNPJs negativados e pedidos de recuperação judicial
 
-As séries cobrem desde 2000 onde houver dado. Algumas começam depois: a PNAD Contínua tem início em 2012 e a série de inadimplência de pessoas físicas, em março de 2011. Os dados da Serasa Experian (CNPJs negativados e recuperação judicial) não têm API: são divulgados mensalmente, com defasagem de alguns meses, e entram por CSV com a fonte citada.
+As séries cobrem desde 2000 onde houver dado. Algumas começam depois: a PNAD Contínua tem início em 2012, a inadimplência da carteira de crédito do Banco Central, em março de 2011, e as da Serasa Experian, em janeiro de 2024 (a exportação pública da Serasa cobre cerca de dois anos). Os dados da Serasa (CNPJs negativados e recuperação judicial) não têm API: são divulgados mensalmente, com defasagem de 6 semanas (CNPJs) a 4 meses (recuperação judicial), e são revisados depois da divulgação. Entram por planilha exportada do site, importada com `economia importar-serasa`.
 
 ## Estrutura do projeto
 
@@ -37,11 +37,16 @@ Dashboard-Economia-Brasileira/
 ├── data/
 │   ├── catalogo_series.csv    # uma série por linha
 │   ├── series/                # um CSV por série (criado por `economia coletar`)
+│   ├── manual/                # CSVs da Serasa (criados por `economia importar-serasa`)
 │   └── coleta_log.csv         # registro de cada coleta (criado por `economia coletar`)
 ├── src/economia_brasil/
 │   ├── config.py              # caminhos e valores aceitos no catálogo
 │   ├── catalogo.py            # leitura e validação do catálogo
 │   ├── cli.py                 # comandos do terminal
+│   ├── importar.py            # importação das planilhas da Serasa
+│   ├── armazenamento.py       # leitura e validação dos CSVs
+│   ├── banco.py               # banco SQLite recriado a partir dos CSVs
+│   ├── sql/                   # esquema e consultas em SQL
 │   └── coleta/
 │       ├── http.py            # requisição com tentativas
 │       ├── sgs.py             # cliente do SGS (Banco Central)
@@ -61,11 +66,12 @@ A estrutura cresce a cada etapa do projeto.
 ## Tecnologias
 
 - Python 3.10+
-- requests (coleta nas APIs)
+- requests (coleta nas APIs) e openpyxl (planilhas da Serasa)
+- SQLite e SQL (banco analítico)
 - pytest e ruff
 - GitHub Actions (integração contínua)
 
-Entram nas próximas etapas: pandas (tratamento), SQLite e SQL (armazenamento e consultas), Plotly e Jinja2 (gráficos e página HTML) e GitHub Pages (publicação).
+Entram nas próximas etapas: pandas (métricas), Plotly e Jinja2 (gráficos e página HTML) e GitHub Pages (publicação).
 
 ## Como executar
 
@@ -98,6 +104,12 @@ Outros comandos:
 - `economia verificar`: consulta o dado mais recente de cada série automática e mostra se o código responde (precisa de internet)
 - `economia coletar`: coleta as séries automáticas e grava em `data/series/` (precisa de internet)
 - `economia coletar --serie ipca_12m --serie selic_meta`: coleta só as séries indicadas
+- `economia importar-serasa arquivo.xlsx`: importa para `data/manual/` uma planilha exportada da Serasa
+- `economia validar`: confere os CSVs (colunas, datas, duplicatas, valores plausíveis, defasagem e meses ausentes)
+- `economia status`: mostra, por série, quantas linhas e que período os CSVs cobrem (consulta SQL)
+- `economia banco`: recria o banco SQLite em `data/economia.db`
+
+Para atualizar os dados da Serasa: em `serasaexperian.com.br/conteudos/indicadores-economicos`, use "Gerar histórico de indicadores", marque "Recuperação Judicial Requerida" e "Empresas | Inadimplência", exporte e rode `economia importar-serasa` com cada arquivo baixado. Os meses do arquivo novo substituem os antigos (a Serasa revisa os números) e os meses que só existem no CSV são mantidos.
 
 Para rodar os testes:
 
@@ -111,7 +123,7 @@ ruff check .
 O desenho do projeto, do dado bruto à página publicada:
 
 - Coleta: cada série é buscada na fonte oficial (Banco Central, IBGE e MDIC por API; Serasa Experian por CSV) conforme o `data/catalogo_series.csv`. A coleta tenta de novo em caso de falha, divide as séries diárias em janelas de até 10 anos e só troca o CSV de uma série quando a nova coleta termina bem; se falhar, o arquivo anterior fica intacto. Cada coleta é registrada em `data/coleta_log.csv`.
-- Armazenamento: cada série fica em um CSV versionado em `data/`, que é a fonte da verdade. Um banco SQLite é recriado a partir deles a cada execução, e as consultas SQL calculam variações e acumulados.
+- Armazenamento: cada série fica em um CSV versionado em `data/`, que é a fonte da verdade. Um banco SQLite é recriado a partir deles a cada execução, e as consultas SQL (em `src/economia_brasil/sql/`) calculam cobertura, últimos valores e, nas próximas etapas, variações e acumulados.
 - Cálculo: todo número e todo gráfico são feitos em Python (pandas e Plotly). O HTML só exibe, alterna e recorta o que já vem pronto.
 - Expectativa x realizado: o dashboard compara a projeção do Boletim Focus para cada ano com o resultado observado depois.
 - Atualização: uma rotina agendada no GitHub Actions coleta os dados, valida, reconstrói o site e publica no GitHub Pages.
@@ -123,7 +135,7 @@ Andamento:
 |-------|---------|----------|
 | 0 | Catálogo de séries, validação e integração contínua | Concluída |
 | 1 | Coleta das séries por API e confirmação dos códigos | Concluída: 16 séries coletadas por API (SGS, Focus, SIDRA e Comex Stat), todas com o código confirmado; as 3 da Serasa entram na etapa 2 |
-| 2 | Armazenamento em CSV e SQLite, com validação dos dados | A fazer |
+| 2 | Armazenamento em CSV e SQLite, com validação dos dados | Concluída: 19 séries em CSV, validação sem erros e banco SQLite com consultas em SQL |
 | 3 | Métricas: variações, acumulados e expectativa x realizado | A fazer |
 | 4 | Gráficos em Plotly no estilo editorial | A fazer |
 | 5 | Dashboard em HTML com páginas e filtros | A fazer |

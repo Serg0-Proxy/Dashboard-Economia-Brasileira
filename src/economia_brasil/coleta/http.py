@@ -16,6 +16,10 @@ class ErroColeta(Exception):
     """Falha ao obter ou interpretar dados de uma fonte."""
 
 
+class ErroNaoEncontrado(ErroColeta):
+    """A fonte respondeu HTTP 404 (no SGS, janela de datas sem nenhum dado)."""
+
+
 def _com_tentativas(fazer: Callable[[], Any], url: str, tentativas: int, espera: float) -> Any:
     ultimo = "sem tentativas"
     for n in range(1, tentativas + 1):
@@ -23,6 +27,8 @@ def _com_tentativas(fazer: Callable[[], Any], url: str, tentativas: int, espera:
             resp = fazer()
             if resp.status_code in STATUS_TEMPORARIOS:
                 ultimo = f"HTTP {resp.status_code}"
+            elif resp.status_code == 404:
+                raise ErroNaoEncontrado(f"{url}: HTTP 404")
             else:
                 resp.raise_for_status()
                 return resp.json()
