@@ -78,6 +78,10 @@ def _validar_serie(s: catalogo.Serie, raiz: Path, hoje: date, rel: Relatorio) ->
         origem = "economia importar-serasa" if s.coleta == "semimanual" else "economia coletar"
         rel.erros.append(f"{s.id}: arquivo ausente ({arquivo.relative_to(raiz)}); rode `{origem}`")
         return
+    if arquivo.stat().st_size == 0:
+        origem = "economia importar-serasa" if s.coleta == "semimanual" else "economia coletar"
+        rel.erros.append(f"{s.id}: arquivo vazio (0 bytes); rode `{origem}`")
+        return
     with arquivo.open(encoding="utf-8", newline="") as f:
         leitor = csv.DictReader(f)
         if tuple(leitor.fieldnames or ()) != colunas_esperadas(s):

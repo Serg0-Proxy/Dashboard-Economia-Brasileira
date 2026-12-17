@@ -2,7 +2,7 @@
 
 Projeto de análise de dados que reúne em um só painel os principais indicadores da economia brasileira (inflação, juros, PIB, emprego, câmbio, contas públicas e crédito) e compara o que o mercado esperava, segundo o Boletim Focus, com o que de fato aconteceu. Os dados vêm de fontes oficiais, o pipeline e os cálculos são feitos em Python e SQL, e o resultado é um dashboard em HTML publicado no GitHub Pages.
 
-Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. A etapa 2 (armazenamento) também: a importação dos dados da Serasa, a validação dos CSVs e o banco SQLite estão prontos e foram testados com os dados reais. O andamento completo está em [Como funciona](#como-funciona).
+Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. A etapa 2 (armazenamento) também: a importação dos dados da Serasa, a validação dos CSVs e o banco SQLite estão prontos e foram testados com os dados reais. A etapa 3 (métricas) está em andamento: a comparação entre o Focus e o realizado já funciona. O andamento completo está em [Como funciona](#como-funciona).
 
 ## Dados
 
@@ -46,6 +46,7 @@ Dashboard-Economia-Brasileira/
 │   ├── importar.py            # importação das planilhas da Serasa
 │   ├── armazenamento.py       # leitura e validação dos CSVs
 │   ├── banco.py               # banco SQLite recriado a partir dos CSVs
+│   ├── metrics.py             # métricas e conferências
 │   ├── sql/                   # esquema e consultas em SQL
 │   └── coleta/
 │       ├── http.py            # requisição com tentativas
@@ -108,6 +109,8 @@ Outros comandos:
 - `economia validar`: confere os CSVs (colunas, datas, duplicatas, valores plausíveis, defasagem e meses ausentes)
 - `economia status`: mostra, por série, quantas linhas e que período os CSVs cobrem (consulta SQL)
 - `economia banco`: recria o banco SQLite em `data/economia.db`
+- `economia focus ipca`: mostra, por ano, o que o Focus esperava (no início e no fim do ano), o realizado e o erro; também aceita `pib`, `cambio` e `selic`, e `--desde ANO`
+- `economia conferir`: confere o IPCA em 12 meses publicado contra o composto dos IPCAs mensais
 
 Para atualizar os dados da Serasa: em `serasaexperian.com.br/conteudos/indicadores-economicos`, use "Gerar histórico de indicadores", marque "Recuperação Judicial Requerida" e "Empresas | Inadimplência", exporte e rode `economia importar-serasa` com cada arquivo baixado. Os meses do arquivo novo substituem os antigos (a Serasa revisa os números) e os meses que só existem no CSV são mantidos.
 
@@ -125,7 +128,7 @@ O desenho do projeto, do dado bruto à página publicada:
 - Coleta: cada série é buscada na fonte oficial (Banco Central, IBGE e MDIC por API; Serasa Experian por CSV) conforme o `data/catalogo_series.csv`. A coleta tenta de novo em caso de falha, divide as séries diárias em janelas de até 10 anos e só troca o CSV de uma série quando a nova coleta termina bem; se falhar, o arquivo anterior fica intacto. Cada coleta é registrada em `data/coleta_log.csv`.
 - Armazenamento: cada série fica em um CSV versionado em `data/`, que é a fonte da verdade. Um banco SQLite é recriado a partir deles a cada execução, e as consultas SQL (em `src/economia_brasil/sql/`) calculam cobertura, últimos valores e, nas próximas etapas, variações e acumulados.
 - Cálculo: todo número e todo gráfico são feitos em Python (pandas e Plotly). O HTML só exibe, alterna e recorta o que já vem pronto.
-- Expectativa x realizado: o dashboard compara a projeção do Boletim Focus para cada ano com o resultado observado depois.
+- Expectativa x realizado: o dashboard compara a projeção do Boletim Focus para cada ano com o resultado observado depois. Usa a mediana divulgada no boletim (base de cálculo dos últimos 30 dias), a última projeção do ano anterior (esperado no início) e a última do próprio ano (esperado no fim). O realizado segue a definição de cada indicador: IPCA acumulado em 12 meses de dezembro, meta da Selic no último dia do ano, PIB acumulado em 4 trimestres no 4º trimestre e, para o câmbio, a PTAX do último dia útil até 2020 e a média de dezembro desde 2021, que é como o Focus passou a projetá-lo. O erro é o realizado menos o esperado, e o ano em andamento fica sem realizado.
 - Atualização: uma rotina agendada no GitHub Actions coleta os dados, valida, reconstrói o site e publica no GitHub Pages.
 - Visual: estilo editorial de jornal, com fundo creme, fontes com serifa e vinho como cor de destaque.
 
@@ -136,7 +139,7 @@ Andamento:
 | 0 | Catálogo de séries, validação e integração contínua | Concluída |
 | 1 | Coleta das séries por API e confirmação dos códigos | Concluída: 16 séries coletadas por API (SGS, Focus, SIDRA e Comex Stat), todas com o código confirmado; as 3 da Serasa entram na etapa 2 |
 | 2 | Armazenamento em CSV e SQLite, com validação dos dados | Concluída: 19 séries em CSV, validação sem erros e banco SQLite com consultas em SQL |
-| 3 | Métricas: variações, acumulados e expectativa x realizado | A fazer |
+| 3 | Métricas: variações, acumulados e expectativa x realizado | Em andamento: expectativa x realizado, conferência do IPCA e resumos prontos; faltam os textos de destaque para o painel |
 | 4 | Gráficos em Plotly no estilo editorial | A fazer |
 | 5 | Dashboard em HTML com páginas e filtros | A fazer |
 | 6 | Atualização automática e publicação no GitHub Pages | A fazer |

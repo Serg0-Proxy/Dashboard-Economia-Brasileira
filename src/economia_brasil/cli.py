@@ -7,7 +7,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from economia_brasil import __version__, armazenamento, banco, catalogo, config, importar
+from economia_brasil import __version__, armazenamento, banco, catalogo, config, importar, metrics
 from economia_brasil.coleta import executar
 
 
@@ -95,6 +95,42 @@ def _cmd_status(_: argparse.Namespace) -> int:
     return 0
 
 
+INDICADORES_FOCUS = {"ipca": "focus_ipca", "pib": "focus_pib", "cambio": "focus_cambio", "selic": "focus_selic"}
+
+
+def _fmt(valor: float | None) -> str:
+    return "-" if valor is None else f"{valor:.2f}"
+
+
+def _cmd_focus(args: argparse.Namespace) -> int:
+    con = banco.construir()
+    linhas = metrics.expectativa_realizado(con, INDICADORES_FOCUS[args.indicador])
+    con.close()
+    print(
+        f"{'ano':<6}{'esperado (início)':>18}{'esperado (fim)':>16}{'realizado':>11}{'erro início':>13}{'erro fim':>10}"
+    )
+    for x in linhas:
+        if args.desde and x.ano < args.desde:
+            continue
+        print(
+            f"{x.ano:<6}{_fmt(x.esperado_inicio):>18}{_fmt(x.esperado_fim):>16}"
+            f"{_fmt(x.realizado):>11}{_fmt(x.erro_inicio):>13}{_fmt(x.erro_fim):>10}"
+        )
+    return 0
+
+
+def _cmd_conferir(_: argparse.Namespace) -> int:
+    con = banco.construir()
+    comparados, divergencias = metrics.conferir_ipca(con)
+    con.close()
+    for d in divergencias:
+        mensagem = f"ERRO: IPCA 12 meses em {d.data}: publicado {d.publicado:.2f}, composto {d.composto:.2f}"
+        print(mensagem, file=sys.stderr)
+    if not divergencias:
+        print(f"IPCA em 12 meses confere com o composto dos IPCAs mensais ({comparados} meses comparados).")
+    return 1 if divergencias else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="economia", description="Dashboard da economia brasileira.")
     parser.add_argument("--versao", action="version", version=f"%(prog)s {__version__}")
@@ -115,6 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("banco", help="recria o banco SQLite a partir dos CSVs")
     b.add_argument("--saida", type=Path, default=config.CAMINHO_BANCO)
     b.set_defaults(func=_cmd_banco)
+    f = sub.add_parser("focus", help="expectativa do Focus x realizado, por ano")
+    f.add_argument("indicador", choices=sorted(INDICADORES_FOCUS))
+    f.add_argument("--desde", type=int, metavar="ANO")
+    f.set_defaults(func=_cmd_focus)
+    sub.add_parser("conferir", help="confere o IPCA em 12 meses contra o composto dos IPCAs mensais").set_defaults(
+        func=_cmd_conferir
+    )
     sub.add_parser("status", help="mostra a cobertura de cada série (consulta SQL)").set_defaults(func=_cmd_status)
     args = parser.parse_args(argv)
     return args.func(args)

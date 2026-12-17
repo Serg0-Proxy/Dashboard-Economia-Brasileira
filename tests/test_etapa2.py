@@ -40,6 +40,13 @@ def test_validar_pega_arquivo_ausente_colunas_e_vazio(tmp_path: Path):
     assert any("c: arquivo sem linhas" in e for e in rel.erros)
 
 
+def test_validar_pega_arquivo_vazio(tmp_path: Path):
+    (tmp_path / "data" / "series").mkdir(parents=True)
+    (tmp_path / "data" / "series" / "a.csv").write_text("", encoding="utf-8")
+    erros = armazenamento.validar([_serie("a")], raiz=tmp_path, hoje=date(2026, 3, 1)).erros
+    assert erros == ["a: arquivo vazio (0 bytes); rode `economia coletar`"]
+
+
 def test_validar_pega_data_ordem_duplicata_e_valor(tmp_path: Path):
     linhas = [("2026-02-01", 1), ("2026-01-01", 2), ("2026-01-01", 3), ("2026-13-01", 1), ("2026-03-01", "x")]
     _csv(tmp_path, "series", "a", ("data", "valor"), linhas)
