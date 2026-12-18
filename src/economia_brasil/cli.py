@@ -131,6 +131,39 @@ def _cmd_conferir(_: argparse.Namespace) -> int:
     return 1 if divergencias else 0
 
 
+def _bi(valor: float | None) -> str:
+    return "-" if valor is None else f"{valor / 1e9:.2f}"
+
+
+def _cmd_resumo(_: argparse.Namespace) -> int:
+    con = banco.construir()
+    series = {s.id: s for s in catalogo.carregar()}
+    for id_, s in series.items():
+        if s.coleta == "semimanual" or s.sistema == "sgs":
+            r = metrics.resumo(con, id_)
+            if r:
+                print(
+                    f"{id_:<22} {r.data}  {r.valor:>14,.2f}  vs anterior {_fmt(r.variacao_vs_anterior):>9}"
+                    f"  vs 1 ano antes {_fmt(r.variacao_vs_ano_anterior):>9}  ({s.unidade})"
+                )
+    if pib := metrics.resumo_pib(con):
+        print(
+            f"{'pib_trimestral':<22} {pib.data}  tri anterior {_fmt(pib.contra_trimestre_anterior)}"
+            f"  mesmo tri {_fmt(pib.contra_mesmo_trimestre_ano_anterior)}"
+            f"  4 tri {_fmt(pib.acumulado_4_trimestres)}  (%)"
+        )
+    if bal := metrics.resumo_balanca(con):
+        print(
+            f"{'balanca_saldo':<22} {bal.data}  saldo {_bi(bal.saldo)} bi  12m {_bi(bal.saldo_12m)} bi"
+            f"  12m anteriores {_bi(bal.saldo_12m_ano_anterior)} bi  (US$)"
+        )
+    projecoes = metrics.focus_atual(con, a_partir_de=date.today().year)
+    for x in projecoes:
+        print(f"{x.serie_id:<22} Focus de {x.data} para {x.ano}: {x.mediana:.2f}")
+    con.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="economia", description="Dashboard da economia brasileira.")
     parser.add_argument("--versao", action="version", version=f"%(prog)s {__version__}")
@@ -157,6 +190,9 @@ def main(argv: list[str] | None = None) -> int:
     f.set_defaults(func=_cmd_focus)
     sub.add_parser("conferir", help="confere o IPCA em 12 meses contra o composto dos IPCAs mensais").set_defaults(
         func=_cmd_conferir
+    )
+    sub.add_parser("resumo", help="últimos valores, variações e projeções atuais do Focus").set_defaults(
+        func=_cmd_resumo
     )
     sub.add_parser("status", help="mostra a cobertura de cada série (consulta SQL)").set_defaults(func=_cmd_status)
     args = parser.parse_args(argv)

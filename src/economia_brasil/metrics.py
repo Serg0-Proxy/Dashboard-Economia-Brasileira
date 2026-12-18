@@ -113,3 +113,60 @@ def resumo(con: sqlite3.Connection, serie_id: str) -> Resumo | None:
     anterior = linhas[-2] if len(linhas) > 1 else (None, None)
     antigo = linhas[i] if i >= 0 else (None, None)
     return Resumo(serie_id, data, valor, anterior[0], anterior[1], antigo[0], antigo[1])
+
+
+@dataclass(frozen=True)
+class ResumoPib:
+    data: str
+    contra_trimestre_anterior: float | None
+    contra_mesmo_trimestre_ano_anterior: float | None
+    acumulado_4_trimestres: float | None
+
+
+def resumo_pib(con: sqlite3.Connection) -> ResumoPib | None:
+    """Último trimestre do PIB com as três variações do IBGE (SIDRA 6564, 6561 e 6562)."""
+    linha = con.execute("SELECT MAX(data) FROM pib WHERE serie_id = 'pib_trimestral'").fetchone()
+    if linha[0] is None:
+        return None
+    valores = dict(
+        con.execute("SELECT variavel, valor FROM pib WHERE serie_id = 'pib_trimestral' AND data = ?", (linha[0],))
+    )
+    return ResumoPib(linha[0], valores.get("6564"), valores.get("6561"), valores.get("6562"))
+
+
+@dataclass(frozen=True)
+class ResumoBalanca:
+    data: str
+    exportacao: int
+    importacao: int
+    saldo: int
+    saldo_12m: int | None
+    saldo_12m_ano_anterior: int | None
+
+
+def resumo_balanca(con: sqlite3.Connection) -> ResumoBalanca | None:
+    """Último mês da balança comercial, com o saldo acumulado em 12 meses e o do período de 12 meses anterior."""
+    linhas = con.execute(
+        "SELECT data, exportacao, importacao, saldo FROM balanca WHERE serie_id = 'balanca_saldo' ORDER BY data"
+    ).fetchall()
+    if not linhas:
+        return None
+    saldos = [x[3] for x in linhas]
+    ultimo = linhas[-1]
+    acum = sum(saldos[-12:]) if len(saldos) >= 12 else None
+    acum_antes = sum(saldos[-24:-12]) if len(saldos) >= 24 else None
+    return ResumoBalanca(ultimo[0], ultimo[1], ultimo[2], ultimo[3], acum, acum_antes)
+
+
+@dataclass(frozen=True)
+class ProjecaoAtual:
+    serie_id: str
+    ano: int
+    data: str
+    mediana: float
+
+
+def focus_atual(con: sqlite3.Connection, a_partir_de: int | None = None) -> list[ProjecaoAtual]:
+    """Medianas do Focus mais recente por indicador e ano de referência (opcionalmente desde um ano)."""
+    linhas = con.execute("SELECT serie_id, ano, data, mediana FROM v_focus_atual ORDER BY serie_id, ano")
+    return [ProjecaoAtual(*x) for x in linhas if a_partir_de is None or x[1] >= a_partir_de]

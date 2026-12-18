@@ -213,3 +213,55 @@ def test_dados_reais_ipca_selic_e_cambio_de_2025():
     cambio = _linhas(con, "focus_cambio")[2025]
     assert cambio.realizado == pytest.approx(5.45, abs=0.02) and abs(cambio.erro_fim) < 0.02
     assert _linhas(con, "focus_ipca")[2026].realizado is None
+
+
+# ---------- resumos do PIB, da balança e do Focus atual ----------
+def test_resumo_pib_e_balanca(tmp_path: Path):
+    _csv(tmp_path, "pib_trimestral", ("data", "variavel", "valor"), [
+        ("2026-04-01", 6564, 0.3), ("2026-07-01", 6561, 1.1), ("2026-07-01", 6562, 2.0), ("2026-07-01", 6564, -0.4),
+    ])  # fmt: skip
+    meses = _meses(2024, 25)
+    _csv(
+        tmp_path,
+        "balanca_saldo",
+        ("data", "exportacao", "importacao", "saldo"),
+        [(m, 30, 20, 10 + i) for i, m in enumerate(meses)],
+    )
+    ids = {"pib_trimestral", "balanca_saldo"}
+    con = banco.construir(tmp_path, series=[s for s in catalogo.carregar() if s.id in ids])
+    assert metrics.resumo_pib(con) == metrics.ResumoPib("2026-07-01", -0.4, 1.1, 2.0)
+    b = metrics.resumo_balanca(con)
+    assert (b.data, b.saldo) == (meses[-1], 34)
+    assert b.saldo_12m == sum(range(23, 35)) and b.saldo_12m_ano_anterior == sum(range(11, 23))
+
+
+def test_resumos_vazios_e_balanca_curta(tmp_path: Path):
+    con = banco.construir(
+        tmp_path, series=[s for s in catalogo.carregar() if s.id in {"pib_trimestral", "balanca_saldo"}]
+    )
+    assert metrics.resumo_pib(con) is None and metrics.resumo_balanca(con) is None
+    _csv(tmp_path, "balanca_saldo", ("data", "exportacao", "importacao", "saldo"), [("2026-01-01", 3, 2, 1)])
+    b = metrics.resumo_balanca(
+        banco.construir(tmp_path, series=[s for s in catalogo.carregar() if s.id == "balanca_saldo"])
+    )
+    assert b.saldo_12m is None and b.saldo_12m_ano_anterior is None
+
+
+def test_focus_atual_usa_o_ultimo_dia_e_base_0(tmp_path: Path):
+    _focus(tmp_path, "focus_ipca", [
+        ("2026-12-10", 2026, 0, 5.1), ("2026-12-11", 2026, 0, 5.2), ("2026-12-11", 2027, 0, 5.3),
+        ("2026-12-11", 2026, 1, 9.9), ("2026-12-11", 2025, 0, 4.0),
+    ])  # fmt: skip
+    con = _con(tmp_path)
+    assert [(x.ano, x.mediana) for x in metrics.focus_atual(con)] == [(2025, 4.0), (2026, 5.2), (2027, 5.3)]
+    assert [x.ano for x in metrics.focus_atual(con, a_partir_de=2026)] == [2026, 2027]
+
+
+def test_cli_resumo(tmp_path: Path, monkeypatch, capsys):
+    _csv(tmp_path, "selic_meta", ("data", "valor"), [("2025-12-10", 15.0), ("2026-12-15", 13.75)])
+    _focus(tmp_path, "focus_selic", [(f"{date.today().year}-01-05", date.today().year, 0, 12.0)])
+    original = banco.construir
+    monkeypatch.setattr(banco, "construir", lambda **kw: original(tmp_path, series=catalogo.carregar()))
+    assert cli.main(["resumo"]) == 0
+    saida = capsys.readouterr().out
+    assert "selic_meta" in saida and "13.75" in saida and "-1.25" in saida and "focus_selic" in saida

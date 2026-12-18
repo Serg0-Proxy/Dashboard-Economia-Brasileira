@@ -145,3 +145,11 @@ FROM anos a
 LEFT JOIN inicio i ON i.serie_id = a.serie_id AND i.ano = a.ano
 LEFT JOIN fim f ON f.serie_id = a.serie_id AND f.ano = a.ano
 LEFT JOIN v_realizado_anual r ON r.serie_id = a.serie_id AND r.ano = a.ano;
+
+-- O que o mercado espera hoje: medianas do último Focus (base 0) para cada ano de referência.
+CREATE VIEW v_focus_atual AS
+SELECT f.serie_id, CAST(f.ano_referencia AS INTEGER) AS ano, f.data, f.mediana
+FROM focus f
+JOIN (SELECT serie_id, MAX(data) AS data FROM focus WHERE base_calculo = '0' GROUP BY serie_id) u
+  ON u.serie_id = f.serie_id AND u.data = f.data
+WHERE f.base_calculo = '0';
