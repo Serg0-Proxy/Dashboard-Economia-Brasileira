@@ -145,15 +145,21 @@ def _validar_serie(s: catalogo.Serie, raiz: Path, hoje: date, rel: Relatorio) ->
             rel.avisos.append(f"{s.id}: {len(faltando)} período(s) ausente(s), por exemplo {faltando[:3]}")
 
 
+
 def validar(
-    series: list[catalogo.Serie] | None = None, *, raiz: Path = config.RAIZ, hoje: date | None = None
+    series: list[catalogo.Serie] | None = None,
+    *,
+    raiz: Path | None = None,
+    hoje: date | None = None,
 ) -> Relatorio:
+    raiz = raiz if raiz is not None else config.RAIZ
     series = series if series is not None else catalogo.carregar()
     hoje = hoje or date.today()
     rel = Relatorio()
     for s in series:
         _validar_serie(s, raiz, hoje, rel)
     return rel
+
 
 
 def nome_seguro(texto: str) -> str:
