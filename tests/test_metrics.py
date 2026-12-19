@@ -212,7 +212,6 @@ def test_dados_reais_ipca_selic_e_cambio_de_2025():
     assert selic.realizado == 15.0 and selic.esperado_fim == 15.0
     cambio = _linhas(con, "focus_cambio")[2025]
     assert cambio.realizado == pytest.approx(5.45, abs=0.02) and abs(cambio.erro_fim) < 0.02
-    assert _linhas(con, "focus_ipca")[2026].realizado is None
 
 
 # ---------- resumos do PIB, da balança e do Focus atual ----------

@@ -2,7 +2,7 @@
 
 Projeto de análise de dados que reúne em um só painel os principais indicadores da economia brasileira (inflação, juros, PIB, emprego, câmbio, contas públicas e crédito) e compara o que o mercado esperava, segundo o Boletim Focus, com o que de fato aconteceu. Os dados vêm de fontes oficiais, o pipeline e os cálculos são feitos em Python e SQL, e o resultado é um dashboard em HTML publicado no GitHub Pages.
 
-Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. A etapa 2 (armazenamento) também: a importação dos dados da Serasa, a validação dos CSVs e o banco SQLite estão prontos e foram testados com os dados reais. A etapa 3 (métricas) também: a comparação entre o Focus e o realizado, a conferência do IPCA e os resumos estão prontos. A etapa 4 (gráficos) também. A etapa 5 (dashboard) está em andamento: a página com as sete seções já é gerada em um único arquivo HTML; falta conferir no navegador e publicar. O andamento completo está em [Como funciona](#como-funciona).
+Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. A etapa 2 (armazenamento) também: a importação dos dados da Serasa, a validação dos CSVs e o banco SQLite estão prontos e foram testados com os dados reais. A etapa 3 (métricas) também: a comparação entre o Focus e o realizado, a conferência do IPCA e os resumos estão prontos. A etapa 4 (gráficos) também. A etapa 5 (dashboard) também: a página com as sete seções é gerada em um único arquivo HTML. A etapa 6 (atualização automática e publicação) está em andamento: os fluxos do GitHub Actions estão escritos, falta ativar o GitHub Pages e rodar o primeiro deploy. O andamento completo está em [Como funciona](#como-funciona).
 
 ## Dados
 
@@ -142,7 +142,7 @@ O desenho do projeto, do dado bruto à página publicada:
 - Armazenamento: cada série fica em um CSV versionado em `data/`, que é a fonte da verdade. Um banco SQLite é recriado a partir deles a cada execução, e as consultas SQL (em `src/economia_brasil/sql/`) calculam cobertura, últimos valores e, nas próximas etapas, variações e acumulados.
 - Cálculo: todo número e todo gráfico são feitos em Python (pandas e Plotly). O HTML só exibe, alterna e recorta o que já vem pronto.
 - Expectativa x realizado: o dashboard compara a projeção do Boletim Focus para cada ano com o resultado observado depois. Usa a mediana divulgada no boletim (base de cálculo dos últimos 30 dias), a última projeção do ano anterior (esperado no início) e a última do próprio ano (esperado no fim). O realizado segue a definição de cada indicador: IPCA acumulado em 12 meses de dezembro, meta da Selic no último dia do ano, PIB acumulado em 4 trimestres no 4º trimestre e, para o câmbio, a PTAX do último dia útil até 2020 e a média de dezembro desde 2021, que é como o Focus passou a projetá-lo. O erro é o realizado menos o esperado, e o ano em andamento fica sem realizado.
-- Atualização: uma rotina agendada no GitHub Actions coleta os dados, valida, reconstrói o site e publica no GitHub Pages.
+- Atualização: todo dia útil, às 10h30 (Brasília), o fluxo `atualizar-dados.yml` coleta as séries por API, valida e testa. Só se tudo passar e algum dado tiver mudado, ele grava os CSVs no repositório e chama o `deploy.yml`, que gera a página e publica no GitHub Pages. Se qualquer passo falhar, nada é gravado nem publicado. Os dados da Serasa são importados à mão, e um push na `main` com código ou dados novos também republica a página.
 - Gráficos: o pandas lê as tabelas do banco com SQL e o Plotly desenha; a expectativa do Focus é sempre tracejada e o realizado sempre sólido.
 - Página: um único arquivo HTML com Plotly.js, fontes e dados embutidos, que abre sem internet. Todo número, tabela e recorte de período vem calculado do Python; o JavaScript só alterna páginas, desenha os gráficos e abre as tabelas.
 - Visual: estilo editorial de jornal, com fundo creme, fontes com serifa e vinho como cor de destaque.
@@ -156,11 +156,21 @@ Andamento:
 | 2 | Armazenamento em CSV e SQLite, com validação dos dados | Concluída: 19 séries em CSV, validação sem erros e banco SQLite com consultas em SQL |
 | 3 | Métricas: variações, acumulados e expectativa x realizado | Concluída: expectativa x realizado em SQL, conferência do IPCA em 12 meses e resumos de cada série |
 | 4 | Gráficos em Plotly no estilo editorial | Concluída |
-| 5 | Dashboard em HTML com páginas e filtros | Em andamento: página gerada e com o JavaScript testado; falta conferir no navegador |
-| 6 | Atualização automática e publicação no GitHub Pages | A fazer |
+| 5 | Dashboard em HTML com páginas e filtros | Concluída |
+| 6 | Atualização automática e publicação no GitHub Pages | Em andamento: fluxos escritos e validados; falta o primeiro deploy |
 | 7 | Documentação final e apresentação | A fazer |
 
 Fontes: Banco Central do Brasil (SGS e Boletim Focus), IBGE (SIDRA), MDIC (Comex Stat) e Serasa Experian. Os dados pertencem às instituições, e o projeto não tem vínculo com elas.
+
+## Publicação e atualização automática
+
+Fluxos em `.github/workflows/`:
+
+- `ci.yml`: a cada push e pull request, roda ruff, os testes (inclusive o do JavaScript da página), a validação do catálogo e dos dados, a conferência do IPCA e uma montagem de teste da página.
+- `deploy.yml`: valida os dados, gera o dashboard e publica no GitHub Pages. Roda a cada push na `main` que mude código ou dados, por disparo manual e quando chamado pela atualização de dados.
+- `atualizar-dados.yml`: coleta diária das séries por API, descrita em [Como funciona](#como-funciona).
+
+Para ativar a publicação em um repositório novo: em Settings > Pages, escolha "GitHub Actions" como fonte; em Settings > Actions > General, deixe as permissões do fluxo como "Read and write permissions"; depois, na aba Actions, rode "Publicar dashboard" uma vez.
 
 ## Créditos
 
