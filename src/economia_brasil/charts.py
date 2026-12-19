@@ -6,6 +6,7 @@ e o realizado, sempre sólido. Cada função recebe tabelas do pandas já pronta
 
 from __future__ import annotations
 
+import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
@@ -30,6 +31,7 @@ def _base(altura: int = ALTURA, legenda: bool = True) -> go.Figure:
         font={"family": FONTE, "size": 14, "color": TEXTO},
         separators=",.",
         hovermode="x unified",
+        dragmode=False,
         hoverlabel={"bgcolor": "#FFFFFF", "bordercolor": GRADE, "font": {"family": FONTE, "size": 13, "color": TEXTO}},
         showlegend=legenda,
         legend={"orientation": "h", "x": 0, "y": 1.12, "xanchor": "left", "font": {"size": 13}},
@@ -359,3 +361,44 @@ def todos(con, ano_corrente: int) -> dict[str, go.Figure]:
             traj = dados.trajetoria_focus(con, id_, int(linha_["ano"]))
             figuras[f"{id_}_traj_{int(linha_['ano'])}"] = focus_trajetoria(traj, realizado, int(linha_["ano"]), sufixo)
     return figuras
+
+
+def faixas(fig: go.Figure, anos: tuple[int, ...] = (10, 5, 2)) -> list[dict]:
+    """Opções de período de um gráfico de série temporal, com os ajustes de eixo já calculados.
+
+    Cada opção traz `rotulo` e `ajustes` (argumento de `Plotly.relayout`): o intervalo do eixo x e o do eixo y
+    ajustado aos pontos visíveis. A primeira opção, "Tudo", volta ao automático. Só aparecem períodos mais curtos
+    que a série; se não houver nenhum, devolve lista vazia.
+    """
+    por_eixo: dict[str, list[tuple[pd.Series, pd.Series, bool]]] = {}
+    for traco in fig.data:
+        if traco.x is None or traco.y is None or len(traco.x) == 0:
+            continue
+        x = pd.to_datetime(pd.Series(list(traco.x)))
+        y = pd.to_numeric(pd.Series(list(traco.y)), errors="coerce")
+        eixo = "yaxis" + (traco.yaxis or "y")[1:]
+        por_eixo.setdefault(eixo, []).append((x, y, traco.type == "bar"))
+    todos_x = pd.concat([x for itens in por_eixo.values() for x, _, _ in itens])
+    primeiro, ultimo = todos_x.min(), todos_x.max()
+    folga = max(pd.Timedelta(days=20), (ultimo - primeiro) * 0.01)
+    tudo = {"xaxis.autorange": True, **{f"{eixo}.autorange": True for eixo in por_eixo}}
+    opcoes = []
+    for n in anos:
+        inicio = ultimo - pd.DateOffset(years=n)
+        if inicio <= primeiro:
+            continue
+        ajustes: dict = {
+            "xaxis.range": [(inicio - pd.Timedelta(days=15)).date().isoformat(), (ultimo + folga).date().isoformat()]
+        }
+        for eixo, itens in por_eixo.items():
+            visiveis = [y[x >= inicio].dropna() for x, y, _ in itens]
+            valores = pd.concat(visiveis) if visiveis else pd.Series(dtype=float)
+            if valores.empty:
+                continue
+            baixo, alto = float(valores.min()), float(valores.max())
+            if any(barra for _, _, barra in itens):
+                baixo, alto = min(baixo, 0.0), max(alto, 0.0)
+            margem = ((alto - baixo) or 1.0) * 0.08
+            ajustes[f"{eixo}.range"] = [baixo - margem, alto + margem]
+        opcoes.append({"rotulo": f"{n} anos", "ajustes": ajustes})
+    return [{"rotulo": "Tudo", "ajustes": tudo}, *opcoes] if opcoes else []

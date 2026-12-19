@@ -16,3 +16,6 @@ site/
 .DS_Store
 Thumbs.db
 .coverage
+
+# Dependências do teste de JavaScript (tests/js)
+node_modules/

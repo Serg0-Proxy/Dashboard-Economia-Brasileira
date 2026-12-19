@@ -1,0 +1,8 @@
+{
+  "name": "dashboard-economia-brasileira-testes-js",
+  "private": true,
+  "description": "Teste da lógica do JavaScript da página (navegação, recortes, tabelas, CSV e abas) em jsdom.",
+  "devDependencies": {
+    "jsdom": "^31.0.0"
+  }
+}

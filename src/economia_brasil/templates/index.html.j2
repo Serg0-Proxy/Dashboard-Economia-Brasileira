@@ -1,0 +1,162 @@
+{%- macro bloco(b) -%}
+<article class="bloco" data-bloco="{{ b.id }}" data-id="{{ b.id }}" data-fig="{{ b.id }}">
+  <h3>{{ b.titulo }}</h3>
+  <p class="desc">{{ b.descricao }}</p>
+  <div class="faixas" role="group" aria-label="Período do gráfico" hidden></div>
+  <div class="grafico" role="img" aria-label="{{ b.titulo }}"></div>
+  <footer>
+    <span class="fonte">Fonte: {{ b.fonte }}. Dado até {{ b.dado_ate }}.</span>
+    <span class="acoes">
+      <button type="button" data-acao="tabela" aria-expanded="false">Ver tabela</button>
+      <button type="button" data-acao="csv">Baixar CSV</button>
+    </span>
+  </footer>
+  {% if b.nota %}<p class="nota">{{ b.nota }}</p>{% endif %}
+  <div class="tabela" hidden></div>
+</article>
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Economia Brasileira</title>
+<meta name="description" content="Indicadores da economia brasileira e o que o mercado esperava contra o que aconteceu.">
+<style>{{ fontes_css|safe }}</style>
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<header class="topo">
+  <div class="interno">
+    <div>
+      <h1>Economia Brasileira</h1>
+      <p class="sub">Indicadores e o que o mercado esperava, em um só painel</p>
+    </div>
+    <a class="repo" href="{{ github }}">Código no GitHub</a>
+  </div>
+  <div class="interno">
+    <nav aria-label="Páginas">
+      <ul>
+        {% for id, rotulo in paginas %}<li><a href="#{{ id }}">{{ rotulo }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="pagina" id="visao-geral" data-titulo="Visão geral" hidden>
+  <div class="interno">
+    <h2>Visão geral</h2>
+    <p class="intro">Os números mais recentes de cada indicador. Clique em um cartão para ver o histórico.</p>
+    <div class="cartoes">
+      {% for c in cartoes %}
+      <a class="cartao" href="#{{ c.destino }}">
+        <div class="rotulo">{{ c.rotulo }}</div>
+        <div class="valor">{{ c.valor }}</div>
+        <div class="complemento">{{ c.complemento }}</div>
+        {% if c.variacao %}<div class="variacao">{{ c.variacao }}</div>{% endif %}
+        {{ c.svg|safe }}
+        <div class="meta">{{ c.periodo }} · {{ c.fonte }}</div>
+      </a>
+      {% endfor %}
+    </div>
+    <h3>Em resumo</h3>
+    <ul class="destaques">
+      {% for frase in destaques %}<li>{{ frase }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+{% for id, rotulo in paginas %}
+{% if id in blocos %}
+<section class="pagina" id="{{ id }}" data-titulo="{{ rotulo }}" hidden>
+  <div class="interno">
+    <h2>{{ rotulo }}</h2>
+    {% for b in blocos[id] %}
+    {{ bloco(b) }}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endfor %}
+
+<section class="pagina" id="expectativa-realizado" data-titulo="Expectativa × realizado" hidden>
+  <div class="interno">
+    <h2>Expectativa × realizado</h2>
+    <p class="intro">O que o mercado esperava, segundo o Boletim Focus do Banco Central, contra o que de fato aconteceu.</p>
+    <div class="abas" role="tablist" aria-label="Indicador">
+      {% for ind in focus %}<button type="button" role="tab" data-ind="{{ ind.id }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ ind.nome }}</button>
+      {% endfor %}
+    </div>
+    {% for ind in focus %}
+    <div class="painel-ind" data-ind="{{ ind.id }}" role="tabpanel" {% if not loop.first %}hidden{% endif %}>
+      <p class="desc">{{ ind.descricao }}</p>
+      {{ bloco(ind.anos) }}
+      {{ bloco(ind.erros) }}
+      <article class="bloco" data-bloco="{{ ind.id }}_traj" data-traj="{{ ind.id }}">
+        <h3>{{ ind.nome }}: como a expectativa mudou ao longo do tempo</h3>
+        <p class="desc">Mediana do Focus para o ano escolhido (tracejado) e o resultado do ano (linha cheia), quando já existe.</p>
+        <div class="seletor">
+          <label for="ano-{{ ind.id }}">Ano de referência</label>
+          <select id="ano-{{ ind.id }}">
+            {% for ano in ind.anos_trajetoria %}<option value="{{ ano }}">{{ ano }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grafico" role="img" aria-label="{{ ind.nome }}: trajetória da expectativa do Focus"></div>
+        <footer><span class="fonte">Fonte: Banco Central (Boletim Focus).</span></footer>
+      </article>
+      <div class="atual">
+        <h3>O que o mercado espera hoje</h3>
+        <div class="tabela">
+          <table>
+            <thead><tr><th scope="col">Ano</th><th scope="col">Mediana</th><th scope="col">Posição em</th></tr></thead>
+            <tbody>
+              {% for p in ind.projecoes %}<tr><td>{{ p.ano }}</td><td>{{ p.mediana }}</td><td>{{ p.data }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="pagina metodologia" id="metodologia" data-titulo="Metodologia e fontes" hidden>
+  <div class="interno">
+    <h2>Metodologia e fontes</h2>
+    <h3>Como ler este painel</h3>
+    <ul>
+      {% for nota in notas %}<li>{{ nota }}</li>
+      {% endfor %}
+    </ul>
+    <h3>Séries usadas</h3>
+    <div class="tabela">
+      <table>
+        <thead><tr><th scope="col">Série</th><th scope="col">Fonte</th><th scope="col">Frequência</th><th scope="col">Unidade</th><th scope="col">Período dos dados</th><th scope="col">Como entra</th><th scope="col">Última coleta</th></tr></thead>
+        <tbody>
+          {% for m in metodologia %}<tr><td>{{ m.nome }}</td><td>{{ m.fonte }}</td><td>{{ m.frequencia }}</td><td>{{ m.unidade }}</td><td>{{ m.periodo }}</td><td>{{ m.origem }}</td><td>{{ m.coletado }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="rodape">
+  <div class="interno">
+    <p>Fontes: Banco Central do Brasil, IBGE, MDIC (Comex Stat) e Serasa Experian. Dados coletados em {{ atualizado_em }}.</p>
+    <p><a href="{{ github }}">Código e dados no GitHub</a> · Fonte tipográfica EB Garamond (licença SIL OFL).</p>
+  </div>
+</footer>
+
+<script type="application/json" id="dados">{{ dados_json|safe }}</script>
+<script>{{ plotly_js|safe }}</script>
+<script>{{ locale_js|safe }}</script>
+<script>{{ js|safe }}</script>
+</body>
+</html>

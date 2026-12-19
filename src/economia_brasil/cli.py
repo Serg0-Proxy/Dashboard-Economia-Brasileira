@@ -7,7 +7,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from economia_brasil import __version__, armazenamento, banco, catalogo, config, importar, metrics
+from economia_brasil import __version__, armazenamento, banco, build, catalogo, config, importar, metrics
 from economia_brasil.coleta import executar
 
 
@@ -164,6 +164,18 @@ def _cmd_resumo(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build(args: argparse.Namespace) -> int:
+    rel = armazenamento.validar()
+    if rel.erros:
+        for erro in rel.erros:
+            print(f"ERRO: {erro}", file=sys.stderr)
+        print("Corrija os dados antes de gerar o dashboard (veja `economia validar`).", file=sys.stderr)
+        return 1
+    destino = build.escrever(args.saida, incluir_plotly=not args.sem_plotly)
+    print(f"Dashboard gerado em {destino} ({destino.stat().st_size / 1e6:.1f} MB).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="economia", description="Dashboard da economia brasileira.")
     parser.add_argument("--versao", action="version", version=f"%(prog)s {__version__}")
@@ -194,6 +206,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("resumo", help="últimos valores, variações e projeções atuais do Focus").set_defaults(
         func=_cmd_resumo
     )
+    g = sub.add_parser("build", help="gera o dashboard em um único arquivo HTML")
+    g.add_argument("--saida", type=Path, default=config.RAIZ / "site" / "index.html")
+    g.add_argument("--sem-plotly", action="store_true", help="não embute o Plotly.js (só para desenvolvimento)")
+    g.set_defaults(func=_cmd_build)
     sub.add_parser("status", help="mostra a cobertura de cada série (consulta SQL)").set_defaults(func=_cmd_status)
     args = parser.parse_args(argv)
     return args.func(args)

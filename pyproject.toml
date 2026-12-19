@@ -14,6 +14,7 @@ dependencies = [
     "openpyxl>=3.1",
     "pandas>=2.0",
     "plotly>=5.20",
+    "jinja2>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +30,7 @@ economia = "economia_brasil.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-economia_brasil = ["sql/*.sql"]
+economia_brasil = ["sql/*.sql", "templates/*", "templates/fontes/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -42,3 +43,6 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/economia_brasil/conteudo.py" = ["E501"]
