@@ -1,0 +1,6 @@
+# Fim de linha sempre LF, no Windows e no Linux: evita diferenças gigantes quando o robô de atualização
+# grava os CSVs e quando o código é editado no Windows.
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.xlsx binary

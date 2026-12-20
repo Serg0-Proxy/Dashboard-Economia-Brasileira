@@ -1,8 +1,6 @@
 # Dashboard da Economia Brasileira
 
-Projeto de análise de dados que reúne em um só painel os principais indicadores da economia brasileira (inflação, juros, PIB, emprego, câmbio, contas públicas e crédito) e compara o que o mercado esperava, segundo o Boletim Focus, com o que de fato aconteceu. Os dados vêm de fontes oficiais, o pipeline e os cálculos são feitos em Python e SQL, e o resultado é um dashboard em HTML publicado no GitHub Pages.
-
-Projeto em desenvolvimento. A etapa 0 (catálogo de séries) está pronta e a etapa 1 (coleta) também: o Banco Central (SGS e Boletim Focus), o PIB do IBGE e a balança comercial do MDIC são coletados por API. A etapa 2 (armazenamento) também: a importação dos dados da Serasa, a validação dos CSVs e o banco SQLite estão prontos e foram testados com os dados reais. A etapa 3 (métricas) também: a comparação entre o Focus e o realizado, a conferência do IPCA e os resumos estão prontos. A etapa 4 (gráficos) também. A etapa 5 (dashboard) também: a página com as sete seções é gerada em um único arquivo HTML. A etapa 6 (atualização automática e publicação) está em andamento: os fluxos do GitHub Actions estão escritos, falta ativar o GitHub Pages e rodar o primeiro deploy. O andamento completo está em [Como funciona](#como-funciona).
+Projeto de análise de dados que reúne em um só painel os principais indicadores da economia brasileira (inflação, juros, PIB, emprego, câmbio, contas públicas e crédito) e compara o que o mercado esperava, segundo o Boletim Focus, com o que de fato aconteceu. Os dados vêm de fontes oficiais, a coleta, o armazenamento e os cálculos são feitos em Python e SQL, e o resultado é um dashboard em um único arquivo HTML, publicado no GitHub Pages: https://serg0-proxy.github.io/Dashboard-Economia-Brasileira/
 
 ## Dados
 
@@ -19,7 +17,7 @@ Todas as séries são descritas em um único arquivo, `data/catalogo_series.csv`
 | `coleta` | `api` ou `semimanual` (sem API, com a fonte citada em `url_fonte`) |
 | `status` | `confirmado` (código conferido na fonte oficial) ou `a_confirmar` |
 
-Indicadores previstos, por grupo:
+Indicadores, por grupo:
 
 - Preços e juros: IPCA (mensal e em 12 meses) e meta da Selic
 - Atividade e emprego: PIB trimestral e taxa de desocupação (PNAD Contínua)
@@ -65,13 +63,11 @@ Dashboard-Economia-Brasileira/
 │       └── executar.py        # coleta, gravação dos CSVs e log
 ├── tests/                     # testes com pytest (sem rede); tests/js testa o JavaScript em jsdom
 ├── site/                      # dashboard gerado por `economia build` (não vai para o Git)
-├── .github/workflows/ci.yml   # ruff e pytest a cada push
+├── .github/workflows/         # integração contínua, publicação e atualização diária dos dados
 ├── requirements.txt
 ├── pyproject.toml
 └── README.md
 ```
-
-A estrutura cresce a cada etapa do projeto.
 
 ## Tecnologias
 
@@ -81,9 +77,8 @@ A estrutura cresce a cada etapa do projeto.
 - pandas (tabelas lidas do SQL para os gráficos) e Plotly (gráficos interativos)
 - Jinja2 (modelo da página) e JavaScript sem bibliotecas (navegação, recorte de período, tabelas e abas)
 - pytest e ruff
-- GitHub Actions (integração contínua)
-
-Entram nas próximas etapas: GitHub Actions e GitHub Pages (atualização e publicação) (gráficos e página HTML) e GitHub Pages (publicação).
+- GitHub Actions (integração contínua, atualização dos dados e publicação) e GitHub Pages (hospedagem)
+- jsdom (teste da lógica do JavaScript, opcional)
 
 ## Como executar
 
@@ -104,11 +99,13 @@ Entram nas próximas etapas: GitHub Actions e GitHub Pages (atualização e publ
    ```
    pip install -r requirements.txt
    ```
-4. Liste as séries do catálogo:
+4. Confira os dados que já estão no repositório e gere o dashboard:
 
    ```
-   economia catalogo
+   economia validar
+   economia build
    ```
+5. Abra `site/index.html` no navegador.
 
 Outros comandos:
 
@@ -134,12 +131,14 @@ pytest
 ruff check .
 ```
 
+O teste do JavaScript da página usa o jsdom e só roda se houver Node.js e `npm install` dentro de `tests/js`.
+
 ## Como funciona
 
-O desenho do projeto, do dado bruto à página publicada:
+Do dado bruto à página publicada:
 
-- Coleta: cada série é buscada na fonte oficial (Banco Central, IBGE e MDIC por API; Serasa Experian por CSV) conforme o `data/catalogo_series.csv`. A coleta tenta de novo em caso de falha, divide as séries diárias em janelas de até 10 anos e só troca o CSV de uma série quando a nova coleta termina bem; se falhar, o arquivo anterior fica intacto. Cada coleta é registrada em `data/coleta_log.csv`.
-- Armazenamento: cada série fica em um CSV versionado em `data/`, que é a fonte da verdade. Um banco SQLite é recriado a partir deles a cada execução, e as consultas SQL (em `src/economia_brasil/sql/`) calculam cobertura, últimos valores e, nas próximas etapas, variações e acumulados.
+- Coleta: cada série é buscada na fonte oficial (Banco Central, IBGE e MDIC por API; Serasa Experian por planilha exportada) conforme o `data/catalogo_series.csv`. A coleta tenta de novo em caso de falha, divide as séries diárias em janelas de até 10 anos e só troca o CSV de uma série quando a nova coleta termina bem; se falhar, o arquivo anterior fica intacto. Cada coleta é registrada em `data/coleta_log.csv`.
+- Armazenamento: cada série fica em um CSV versionado em `data/`, que é a fonte da verdade. Um banco SQLite é recriado a partir deles a cada execução, e as consultas SQL (em `src/economia_brasil/sql/`) calculam a cobertura de cada série, os últimos valores e a comparação entre o Focus e o realizado.
 - Cálculo: todo número e todo gráfico são feitos em Python (pandas e Plotly). O HTML só exibe, alterna e recorta o que já vem pronto.
 - Expectativa x realizado: o dashboard compara a projeção do Boletim Focus para cada ano com o resultado observado depois. Usa a mediana divulgada no boletim (base de cálculo dos últimos 30 dias), a última projeção do ano anterior (esperado no início) e a última do próprio ano (esperado no fim). O realizado segue a definição de cada indicador: IPCA acumulado em 12 meses de dezembro, meta da Selic no último dia do ano, PIB acumulado em 4 trimestres no 4º trimestre e, para o câmbio, a PTAX do último dia útil até 2020 e a média de dezembro desde 2021, que é como o Focus passou a projetá-lo. O erro é o realizado menos o esperado, e o ano em andamento fica sem realizado.
 - Atualização: todo dia útil, às 10h30 (Brasília), o fluxo `atualizar-dados.yml` coleta as séries por API, valida e testa. Só se tudo passar e algum dado tiver mudado, ele grava os CSVs no repositório e chama o `deploy.yml`, que gera a página e publica no GitHub Pages. Se qualquer passo falhar, nada é gravado nem publicado. Os dados da Serasa são importados à mão, e um push na `main` com código ou dados novos também republica a página.
@@ -147,18 +146,18 @@ O desenho do projeto, do dado bruto à página publicada:
 - Página: um único arquivo HTML com Plotly.js, fontes e dados embutidos, que abre sem internet. Todo número, tabela e recorte de período vem calculado do Python; o JavaScript só alterna páginas, desenha os gráficos e abre as tabelas.
 - Visual: estilo editorial de jornal, com fundo creme, fontes com serifa e vinho como cor de destaque.
 
-Andamento:
+Decisões de projeto:
 
-| Etapa | Entrega | Situação |
-|-------|---------|----------|
-| 0 | Catálogo de séries, validação e integração contínua | Concluída |
-| 1 | Coleta das séries por API e confirmação dos códigos | Concluída: 16 séries coletadas por API (SGS, Focus, SIDRA e Comex Stat), todas com o código confirmado; as 3 da Serasa entram na etapa 2 |
-| 2 | Armazenamento em CSV e SQLite, com validação dos dados | Concluída: 19 séries em CSV, validação sem erros e banco SQLite com consultas em SQL |
-| 3 | Métricas: variações, acumulados e expectativa x realizado | Concluída: expectativa x realizado em SQL, conferência do IPCA em 12 meses e resumos de cada série |
-| 4 | Gráficos em Plotly no estilo editorial | Concluída |
-| 5 | Dashboard em HTML com páginas e filtros | Concluída |
-| 6 | Atualização automática e publicação no GitHub Pages | Em andamento: fluxos escritos e validados; falta o primeiro deploy |
-| 7 | Documentação final e apresentação | A fazer |
+- Página estática no lugar de um aplicativo Streamlit: o plano gratuito do Streamlit hiberna o aplicativo sem acesso por 12 horas, e uma página HTML abre na hora, sem servidor.
+- O CSV versionado de cada série é a fonte da verdade, e o SQLite é recriado a cada execução. O Git mostra em texto o que mudou em cada atualização, e o SQL fica restrito ao que é consulta.
+- Os dados são validados antes de qualquer publicação (colunas, datas, duplicatas, valores plausíveis, arquivos vazios), e o IPCA em 12 meses é conferido contra o composto dos IPCAs mensais.
+
+Limitações:
+
+- As séries da Serasa Experian cobrem só de janeiro de 2024 em diante, saem com defasagem e são revisadas depois de divulgadas. Cada gráfico informa até quando vai o dado.
+- O saldo da balança comercial do Comex Stat ficou cerca de US$ 0,55 bilhão por mês abaixo do informe mensal preliminar do ministério em agosto e setembro de 2026. A causa não foi confirmada, e a página avisa que o saldo não deve ser comparado com as manchetes.
+- O PIB e as estatísticas fiscais são revisados pelas fontes. Cada coleta substitui os valores anteriores, e a data da coleta aparece no rodapé da página.
+- A coleta automática depende de os servidores das fontes responderem aos servidores do GitHub; se não responderem, o fluxo falha sem gravar nada.
 
 Fontes: Banco Central do Brasil (SGS e Boletim Focus), IBGE (SIDRA), MDIC (Comex Stat) e Serasa Experian. Os dados pertencem às instituições, e o projeto não tem vínculo com elas.
 

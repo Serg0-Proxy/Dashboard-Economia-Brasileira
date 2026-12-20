@@ -86,12 +86,13 @@ def coletar(
     *,
     inicio: date = INICIO_PADRAO,
     fim: date | None = None,
-    raiz: Path = config.RAIZ,
+    raiz: Path | None = None,
     series: list[catalogo.Serie] | None = None,
     obter: Callable[[str], Any] = obter_json,
     enviar: Callable[[str, Any], Any] = enviar_json,
 ) -> list[Resultado]:
     """Coleta as séries pedidas (ou todas as automáticas e implementadas) e grava `data/series/<id>.csv`."""
+    raiz = config.raiz_do_projeto(raiz)
     series = series if series is not None else catalogo.carregar()
     fim = fim or date.today()
     por_id = {s.id: s for s in series}

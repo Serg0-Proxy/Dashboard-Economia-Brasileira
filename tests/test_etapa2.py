@@ -272,3 +272,22 @@ def test_cli_importar_serasa(tmp_path: Path, monkeypatch, capsys):
     assert cli.main(["importar-serasa", str(arq)]) == 0
     assert "cnpjs_negativados" in capsys.readouterr().out
     assert cli.main(["importar-serasa", str(tmp_path / "nao_existe.xlsx")]) == 1
+
+
+# ---------- a raiz padrão é lida na hora da chamada (defeito que quebrou o CI em 19/12/2026) ----------
+def test_raiz_padrao_acompanha_a_configuracao(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(armazenamento.config, "RAIZ", tmp_path)
+    series = [_serie("a")]
+    assert any("arquivo ausente" in e for e in armazenamento.validar(series).erros)  # não olha o projeto de verdade
+    assert armazenamento.caminho(series[0]) == tmp_path / "data" / "series" / "a.csv"
+    _csv(tmp_path, "series", "a", ("data", "valor"), [("2026-01-01", 1.5)])
+    con = banco.construir(series=series)  # sem passar a raiz
+    assert con.execute("SELECT COUNT(*) FROM valores").fetchone() == (1,)
+
+
+def test_coletar_grava_na_raiz_configurada(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(armazenamento.config, "RAIZ", tmp_path)
+    from economia_brasil.coleta import executar
+
+    res = executar.coletar(["a"], series=[_serie("a")], obter=lambda url: [{"data": "02/01/2024", "valor": "1.5"}])
+    assert res[0].status == "ok" and (tmp_path / "data" / "series" / "a.csv").exists()

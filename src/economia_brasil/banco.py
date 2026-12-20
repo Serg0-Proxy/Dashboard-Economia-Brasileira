@@ -19,11 +19,12 @@ def _numero(texto: str) -> float | None:
 
 
 def construir(
-    raiz: Path = config.RAIZ,
+    raiz: Path | None = None,
     destino: str | Path = ":memory:",
     series: list[catalogo.Serie] | None = None,
 ) -> sqlite3.Connection:
     """Cria o banco (apagando o arquivo anterior, se houver) e carrega todos os CSVs existentes."""
+    raiz = config.raiz_do_projeto(raiz)
     series = series if series is not None else catalogo.carregar()
     if destino != ":memory:":
         Path(destino).unlink(missing_ok=True)

@@ -38,7 +38,8 @@ class Relatorio:
     avisos: list[str] = field(default_factory=list)
 
 
-def caminho(serie: catalogo.Serie, raiz: Path = config.RAIZ) -> Path:
+def caminho(serie: catalogo.Serie, raiz: Path | None = None) -> Path:
+    raiz = config.raiz_do_projeto(raiz)
     pasta = "manual" if serie.coleta == "semimanual" else "series"
     return raiz / "data" / pasta / f"{serie.id}.csv"
 
@@ -51,7 +52,8 @@ def colunas_esperadas(serie: catalogo.Serie) -> tuple[str, ...]:
     ]
 
 
-def ler(serie: catalogo.Serie, raiz: Path = config.RAIZ) -> list[dict[str, str]]:
+def ler(serie: catalogo.Serie, raiz: Path | None = None) -> list[dict[str, str]]:
+    raiz = config.raiz_do_projeto(raiz)
     with caminho(serie, raiz).open(encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
 
@@ -151,7 +153,7 @@ def validar(
     raiz: Path | None = None,
     hoje: date | None = None,
 ) -> Relatorio:
-    raiz = raiz if raiz is not None else config.RAIZ
+    raiz = config.raiz_do_projeto(raiz)
     series = series if series is not None else catalogo.carregar()
     hoje = hoje or date.today()
     rel = Relatorio()

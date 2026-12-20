@@ -94,9 +94,10 @@ def _csv_existente(caminho: Path) -> dict[str, str]:
         return {linha["data"]: linha["valor"] for linha in csv.DictReader(f)}
 
 
-def importar(arquivo: Path, *, raiz: Path = config.RAIZ) -> list[ResultadoImportacao]:
+def importar(arquivo: Path, *, raiz: Path | None = None) -> list[ResultadoImportacao]:
     """Lê a planilha e atualiza `data/manual/<serie>.csv`: meses do arquivo substituem os antigos (a Serasa revisa
     números), meses que só existem no CSV são mantidos."""
+    raiz = config.raiz_do_projeto(raiz)
     try:
         wb = load_workbook(arquivo, data_only=True, read_only=False)
     except Exception as e:  # openpyxl levanta vários tipos para arquivo inválido

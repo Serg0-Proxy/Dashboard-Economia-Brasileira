@@ -211,9 +211,10 @@ def _pagina_metodologia(con: sqlite3.Connection, raiz: Path) -> tuple[list[dict]
 
 
 def montar(
-    con: sqlite3.Connection, raiz: Path = config.RAIZ, hoje: date | None = None, incluir_plotly: bool = True
+    con: sqlite3.Connection, raiz: Path | None = None, hoje: date | None = None, incluir_plotly: bool = True
 ) -> str:
     """Devolve o HTML completo do dashboard. Exige os CSVs de todas as séries (rode `economia validar` antes)."""
+    raiz = config.raiz_do_projeto(raiz)
     hoje = hoje or date.today()
     figuras = charts.todos(con, hoje.year)
     tabs, csvs, ate = {}, {}, {}
@@ -259,8 +260,9 @@ def montar(
     )
 
 
-def escrever(destino: Path, raiz: Path = config.RAIZ, hoje: date | None = None, incluir_plotly: bool = True) -> Path:
+def escrever(destino: Path, raiz: Path | None = None, hoje: date | None = None, incluir_plotly: bool = True) -> Path:
     """Gera o dashboard em `destino` (cria a pasta, se preciso) e devolve o caminho."""
+    raiz = config.raiz_do_projeto(raiz)
     con = banco.construir(raiz)
     try:
         html = montar(con, raiz, hoje, incluir_plotly)
