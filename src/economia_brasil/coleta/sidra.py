@@ -9,7 +9,7 @@ from typing import Any
 
 from economia_brasil.coleta.http import ErroColeta, obter_json
 
-URL = "https://apisidra.ibge.gov.br/values"
+URL = "https://servicodados.ibge.gov.br/api/v3/agregados"
 COLUNAS = ("data", "variavel", "valor")
 # formato do campo `codigo` no catálogo: tabela:variavel+variavel:classificacao=categoria
 PADRAO_CODIGO = re.compile(r"(\d+):(\d+(?:\+\d+)*):(\d+)=(\d+)")
@@ -25,7 +25,11 @@ def interpretar_codigo(codigo: str) -> tuple[str, list[str], str, str]:
 
 def _url(codigo: str, periodo: str) -> str:
     tabela, variaveis, classe, categoria = interpretar_codigo(codigo)
-    return f"{URL}/t/{tabela}/n1/all/v/{','.join(variaveis)}/p/{periodo}/c{classe}/{categoria}"
+    periodo = "-1" if periodo == "last" else periodo
+    return (
+        f"{URL}/{tabela}/periodos/{periodo}/variaveis/{'|'.join(variaveis)}"
+        f"?localidades=N1[all]&classificacao={classe}[{categoria}]&view=flat"
+    )
 
 
 def _data_do_trimestre(codigo: str) -> date:

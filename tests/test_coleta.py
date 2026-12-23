@@ -278,8 +278,11 @@ def test_sidra_interpretar_codigo():
 
 def test_sidra_url():
     url = sidra._url(CODIGO_PIB, "all")
-    assert url == "https://apisidra.ibge.gov.br/values/t/5932/n1/all/v/6561,6562,6564/p/all/c11255/90707"
-    assert sidra._url(CODIGO_PIB, "last").endswith("/p/last/c11255/90707")
+    assert url == (
+        "https://servicodados.ibge.gov.br/api/v3/agregados/5932/periodos/all/variaveis/6561|6562|6564"
+        "?localidades=N1[all]&classificacao=11255[90707]&view=flat"
+    )
+    assert "/periodos/-1/" in sidra._url(CODIGO_PIB, "last")
 
 
 def test_sidra_converte_ordena_e_pula_valores_ausentes():
