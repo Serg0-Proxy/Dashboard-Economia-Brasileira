@@ -153,3 +153,4 @@ FROM focus f
 JOIN (SELECT serie_id, MAX(data) AS data FROM focus WHERE base_calculo = '0' GROUP BY serie_id) u
   ON u.serie_id = f.serie_id AND u.data = f.data
 WHERE f.base_calculo = '0';
+-- fim do esquema
